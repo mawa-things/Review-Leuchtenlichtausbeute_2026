@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "Bitte zitieren Sie diese Daten wie folgt."
+type: dataset
+title: "Lichtausbeute von LED-Innenleuchten – Marktrecherche 2026"
+abstract: "Marktstichprobe der Leuchtenlichtausbeute von 1829 LED-Innenleuchten von 40 Herstellern (Kataloge 2024–2026), getrennt nach Leuchtenart, Farbwiedergabe und Farbtemperatur, mit Vergleich zu pauschalen Rechenwerten und statistischer Auswertung. Digitaler Anhang zum Buch über Lichtplanung."
+authors:
+  - family-names: "Wambsganß"
+    given-names: "Mathias"
+version: "0.1-vorabzug"
+date-released: "2026-12-06"
+language: de
+keywords:
+  - Lichtplanung
+  - LED
+  - Leuchtenlichtausbeute
+  - Farbtemperatur
+  - Farbwiedergabe
