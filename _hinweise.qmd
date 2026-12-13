@@ -1,0 +1,25 @@
+## Danksagung {#dank}
+
+Wir danken Peter Dehoff und Dieter Lang für ihre Rückmeldungen zu einer frühen Fassung des Berichts.
+
+## KI-Unterstützung {#ki}
+
+Claude (Anthropic) unterstützte die Marktrecherche und die Ausarbeitung des Berichts. Codex (OpenAI) unterstützte den Abgleich von Quellen und Bericht, die Textredaktion, die Programmierung der R-Analyse und die Erstellung der Abbildungen.
+
+Wir haben die Kennwerte und Grafiken mit R aus den erfassten Produktdaten berechnet. Die Verantwortung für Datenauswahl, Interpretation und Schlussfolgerungen liegt bei den Autoren.
+
+## Nutzung und Zitation {#zitation}
+
+### Zitiervorschlag
+
+> Wambsganß, Mathias, und Johannes Zauner. 2026. *Lichtausbeute von LED-Innenleuchten – Marktrecherche 2026*. Datensatz mit Bericht und R-Supplement. Datenstand 6. Dezember 2026. [Repository auf GitHub](https://github.com/mawa-things/Review-Leuchtenlichtausbeute_2026) und [Onlinebericht auf GitHub Pages (geplant)](https://mawa-things.github.io/Review-Leuchtenlichtausbeute_2026/).
+
+Bitte zitieren Sie die verwendete Fassung des Gesamtwerks. Geben Sie für eine archivierte Fassung die Versionsnummer und den DOI an. Bei einer Fassung aus GitHub verlinken Sie den verwendeten Commit. Bei einzelnen Tabellen oder Abbildungen nennen Sie zusätzlich die Nummer und den Dokumentteil.
+
+[Zitierdaten herunterladen (CITATION.cff)](CITATION.cff){download="CITATION.cff"}
+
+### Lizenz und Weiterverwendung
+
+Sie dürfen die eigenen Beiträge der Autoren zu Bericht, Datensammlung, R-Code und Abbildungen unter [Creative Commons Namensnennung 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/deed.de) teilen und bearbeiten, auch für kommerzielle Zwecke. Nennen Sie beide Autoren, verlinken Sie Quelle und Lizenz und kennzeichnen Sie Änderungen. Für verlinkte Herstellerunterlagen und eingebundene Software Dritter gelten die jeweiligen Nutzungsbedingungen.
+
+[Vollständiger Lizenztext](LICENSE){download="LICENSE"}

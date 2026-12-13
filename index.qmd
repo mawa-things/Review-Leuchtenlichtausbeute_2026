@@ -1,0 +1,296 @@
+---
+title: "Lichtausbeute von LED-Innenleuchten"
+subtitle: "Marktrecherche 2026 · Datenstand 6. Dezember 2026"
+format:
+  html:
+    format-links:
+      - format: typst
+        text: PDF
+      - docx
+  typst:
+    output-file: Lichtausbeute_LED-Innenleuchten_2026.pdf
+    papersize: a4
+    margin:
+      x: 21mm
+      top: 21mm
+      bottom: 22mm
+    toc: false
+    citeproc: true
+    shift-heading-level-by: -1
+    template-partials:
+      - vorlagen/typst-show.typ
+    filters:
+      - vorlagen/pdf.lua
+  docx:
+    reference-doc: vorlagen/bericht.docx
+    output-file: Lichtausbeute_LED-Innenleuchten_2026.docx
+    toc: false
+    shift-heading-level-by: -1
+execute:
+  echo: false
+---
+
+```{r}
+#| label: berichtsdaten
+#| include: false
+library(gt)
+library(dplyr)
+if (!file.exists("_arbeit/bericht.rds")) stop("Zuerst das Projekt mit 'quarto render' aufbauen.")
+b <- readRDS("_arbeit/bericht.rds")
+stopifnot(identical(b$md5, tools::md5sum(names(b$md5))))
+zahl <- function(x, stellen = 1) {
+  formatC(x, format = "f", digits = stellen, decimal.mark = ",", big.mark = ".")
+}
+band <- filter(b$typ4, typ == "Lichtband")
+down <- filter(b$typ4, typ == "Downlight")
+warm <- filter(b$unsicherheit, kelvin == 2700, ra == 90)
+source("R/grafiken.R", local = TRUE)
+
+# Das Druckformat übernimmt die formatierten gt-Zellen inklusive Spaltenköpfen.
+# Die Schrift für Typst explizit setzen, damit keine Webfonts benötigt werden.
+berichtstabelle <- function(tabelle) {
+  tabelle <- tab_options(tabelle, table.width = pct(100), table.font.size = px(15))
+  if (!knitr::pandoc_to("typst")) return(tabelle)
+  if (ncol(gt::extract_body(tabelle, output = "grid")) == 6L) {
+    tabelle <- cols_width(tabelle, everything() ~ pct(100 / 6))
+  }
+  tabelle |>
+    tab_options(table.font.names = "Arial", table.font.size = px(14),
+                column_labels.background.color = "#DFECF5",
+                column_labels.font.weight = "bold",
+                row.striping.background_color = "#F2F6F9",
+                row.striping.include_table_body = TRUE)
+}
+```
+
+Die Lichtausbeute gibt an, wie viel Licht eine Leuchte pro Watt liefert. Je höher sie ist, desto weniger Leistung braucht die Leuchte für denselben Lichtstrom. Wir haben die Produktangaben zu **`r zahl(b$n_daten, 0)` Varianten von `r b$markt$marken` Herstellern und Marken** ausgewertet und untersucht, wie die Lichtausbeute mit Bauart, Lichtfarbe und Farbwiedergabe zusammenhängt.
+
+Bei den `r zahl(b$markt$n, 0)` Varianten mit fester Farbtemperatur beträgt die Lichtausbeute im Median **`r zahl(b$markt$mitte)` Lumen pro Watt (lm/W)**. Die mittlere Hälfte liegt zwischen `r zahl(b$markt$q1)` und `r zahl(b$markt$q3)` lm/W.
+
+**Der Leuchtentyp erklärt mehr Streuung als die beiden anderen Merkmale.** Die Unterschiede zeigen sich auch bei gleicher Lichtfarbe und vergleichbarer Farbwiedergabe. Bei 4.000 Kelvin und in der Farbwiedergabeklasse 80 erreichen Lichtbänder im Median `r zahl(band$mitte)` lm/W, Downlights `r zahl(down$mitte)` lm/W.
+
+::: {.content-visible when-format="html"}
+[Zur Analyse mit den Daten und dem R-Code](analyse.qmd) · [Nutzung und Zitation](#zitation)
+:::
+
+## Die Stichprobe umfasst 1.829 Varianten aus 518 Familien {#stichprobe}
+
+Die Recherche umfasst professionelle LED-Innenleuchten für Büros, Bildungseinrichtungen, Produktionshallen und vergleichbare Räume. Von Ende November bis Anfang Dezember 2026 haben wir in drei Erhebungsrunden `r zahl(b$n_erfasst, 0)` Einträge aus Katalogen, Datenblättern, Produktseiten und Planungssoftware erfasst. `r b$n_erfasst - b$n_daten` Einträge schieden aus, etwa wegen Dopplungen oder unklarer Leistungsangaben. Das Supplement dokumentiert die [Hersteller, Quellen und Ausschlussgründe](analyse.qmd#daten).
+
+Für die **Leuchtenlichtausbeute** teilen wir den Lichtstrom der Leuchte in Lumen (lm) durch die elektrische Leistung einschließlich Betriebsgerät in Watt (W) [@cie2020, Abschnitt 17-21-089]. Fehlt eine der beiden Angaben, verwenden wir die dokumentierte Lichtausbeute in lm/W. Die Auswertung in R [@rcore] beruht auf den Produktangaben.
+
+Eine **Produktfamilie** fasst Ausführungen derselben Marke unter einer gemeinsamen Bezeichnung zusammen. Innerhalb einer Familie unterscheiden sich die Varianten etwa in Länge, Leistung, Optik oder Lichtfarbe. Da sie häufig dieselben Bauteile verwenden, können sich ihre Kennwerte ähneln. Wir berücksichtigen diese Abhängigkeit, indem wir die Auswertung auch mit nur einem Wert je Familie wiederholen. In der Stichprobe sind `r b$n_familien` Familien vertreten.
+
+Neben der Bauart vergleichen wir zwei Merkmale des Lichts.
+
+- Die **Farbtemperatur** in Kelvin (K) beschreibt, wie warm oder kühl weißes Licht erscheint. Bei Leuchten mit einstellbarer Farbtemperatur (*Tunable White*) hängt der Lichtstrom von der gewählten Einstellung ab. Deshalb werten wir diese `r b$n_tw` Varianten [gesondert](#tw) aus. Einzeln dokumentierte Schaltstufen zählen als feste Einstellungen.
+- Der allgemeine **Farbwiedergabeindex** *R*~a~ beschreibt, wie ähnlich bestimmte Testfarben unter dem Licht der Leuchte und unter einer Bezugslichtart erscheinen [@cie1995]. Wir übernehmen die in der Recherche dokumentierten Ra-Klassen 80 und 90. Die Angabe „Ra ≥ 80“ steht für Klasse 80, „Ra ≥ 90“ für Klasse 90. Der tatsächliche Index kann über dem genannten Mindestwert liegen. Bei 4.000 K bezeichnen die Farbcodes 840 und 940 diese beiden Klassen.
+
+## Lichtbänder erreichen den höchsten Median in Klasse 80 {#leuchten}
+
+Wir unterscheiden zehn Gruppen von Leuchtenarten und -typen nach Bauart, Montage und Lichtverteilung. So umfasst *Einbau* auch Einlegeleuchten und Panels, *asymmetrisch* unter anderem Wandfluter und Tafelleuchten. Wir nennen diese Gruppen kurz *Leuchtentypen*.
+
+Bei Lichtbändern der Ra-Klasse 80 liegt die mittlere Hälfte der Werte für feste Farbtemperaturen zwischen **163 und 187 lm/W**, bei Downlights derselben Klasse zwischen **110 und 136 lm/W**. Die sieben Lichtdecken weisen in beiden Klassen die niedrigsten Mediane auf.
+
+```{r}
+#| label: fig-typen
+#| fig-cap: "Lichtausbeute der 1.686 Varianten mit fester Farbtemperatur. Gefüllte Boxen zeigen Ra-Klasse 80, offene Boxen Klasse 90. Die Box umfasst die mittleren 50 % der Werte, der Strich darin markiert den Median. Bei weniger als sechs Varianten sind die Einzelwerte dargestellt."
+#| fig-alt: "Lichtbänder und Hallenleuchten der Klasse 80 haben die höchsten Mediane. Bei Einbauleuchten liegen die Mediane der beiden Klassen nahe beieinander. Die sieben Lichtdecken weisen besonders niedrige Werte auf."
+#| out-width: "100%"
+invisible(ausgeben("01_leuchtentypen_SW", 10, function() abb_typ(b, sw = TRUE)))
+ausgeben("01_leuchtentypen", 10, function() abb_typ(b))
+```
+
+**Die Buchstaben** kennzeichnen Vergleiche der Mittelwerte innerhalb einer Ra-Klasse [@tukey1949; @kramer1956]. Lichtbänder (A) und Hallenleuchten (B) teilen in Klasse 80 keinen Buchstaben. Ihre Mittelwerte unterscheiden sich im Tukey-Test auf dem 5-%-Niveau. Stehleuchten (C) und direkt/indirekt strahlende Pendelleuchten (CD) teilen das C. Für dieses Paar weist der Test keinen Unterschied nach. Bei weniger als zehn Varianten entfällt der Test. Das Supplement zeigt den [Vergleich mit Familienmedianen](analyse.qmd#anova).
+
+### Bei gleichem Lichtstrom braucht das Downlight mehr Leistung {#planung}
+
+Für 4.000 Lumen rechnen wir mit den [Medianen bei 4.000 K und Ra-Klasse 80](analyse.qmd#vergleich4000). Der Vergleich umfasst `r band$n` Lichtbänder und `r down$n` Downlights.
+
+- **Lichtband**  ·  4.000 lm ÷ (`r zahl(band$mitte)` lm/W) ≈ **`r zahl(band$watt)` W**
+- **Downlight**  ·  4.000 lm ÷ (`r zahl(down$mitte)` lm/W) ≈ **`r zahl(down$watt)` W**
+
+Die Beleuchtungsstärke auf der Arbeitsfläche hängt außerdem von Lichtverteilung, Anordnung und Raum ab.
+
+## Bei 4.000 K liegt der Median höher als bei 3.000 K {#temperatur}
+
+Bei 3.000 K beträgt der Median der Stichprobe `r zahl(b$markt_k$mitte[b$markt_k$kelvin == 3000])` lm/W, bei 4.000 K sind es `r zahl(b$lage4$mitte[1])` lm/W. Die beiden Gruppen enthalten allerdings unterschiedliche Produkte. Deshalb betrachten wir zunächst die Zusammensetzung der Stichprobe und vergleichen anschließend Varianten innerhalb derselben Familie.
+
+```{r}
+#| label: tbl-markt
+#| tbl-cap: "Lichtausbeute in lm/W nach Farbtemperatur. Q1 und Q3 begrenzen die mittlere Hälfte der Werte. Bei 4.500 K gibt es nur einen Einzelwert. Eine Familie kann bei mehreren Farbtemperaturen vorkommen."
+b$markt_k |>
+  select(kelvin, n, familien, q1, mitte, q3) |>
+  mutate(across(c(q1, q3), ~ if_else(n == 1, NA_real_, .x))) |>
+  gt(id = "markt", locale = "de") |>
+  cols_label(kelvin = "K", familien = "Familien", q1 = "Q1", mitte = "Median", q3 = "Q3") |>
+  fmt_integer(kelvin, use_seps = TRUE) |>
+  fmt_number(c(q1, mitte, q3), decimals = 1) |>
+  sub_missing(missing_text = "–") |>
+  berichtstabelle()
+```
+
+Bei **2.700 K** gehören 110 der 111 Varianten zur Ra-Klasse 90. 70 sind Downlights und 102 stammen aus der Herstellergruppe Architektur/Design. Diese Merkmale überschneiden sich. Bei **5.000 und 6.500 K** überwiegen dagegen Hallenleuchten und Lichtbänder. Wie viel des Unterschieds allein auf die Lichtfarbe zurückgeht, lässt sich an diesen Zahlen nicht ablesen.
+
+Bei **4.000 K** prägen Familien mit vielen Ausführungen den Median stärker als solche mit wenigen. Zählt jede der `r b$lage4$n[2]` Familien mit ihrem eigenen Median nur einmal, sinkt der Wert von `r zahl(b$lage4$mitte[1])` auf `r zahl(b$lage4$mitte[2])` lm/W. Auch die Auswahl der Marken spielt eine Rolle. In `r zahl(b$B, 0)` [Bootstrap-Wiederholungen](analyse.qmd#gewichtung) ziehen wir jeweils ganze Marken mit Zurücklegen [@field2007]. Die mittleren 95 % der so berechneten Mediane liegen zwischen `r zahl(b$bereich[1])` und `r zahl(b$bereich[2])` lm/W.
+
+## Auch innerhalb einer Familie variiert die Lichtausbeute {#varianten}
+
+### Lichtfarbe
+
+Wir vergleichen nur Gruppen, in denen sowohl eine Ausführung mit 4.000 K als auch eine mit einer anderen Farbtemperatur vorkommt. Marke, Familie, Leuchtentyp, Ra-Klasse und die auf ganze Watt gerundete Leistung müssen übereinstimmen. Optik oder Länge können trotzdem verschieden sein.
+
+Für jede Gruppe setzen wir die mittlere Lichtausbeute der 4.000-K-Varianten gleich 100 %. So ergeben sich **`r sum(b$kurve$n)` Einzelvergleiche**. Bei 3.000 K erreichen beide Ra-Klassen im Median rund 95 % des Werts ihrer jeweiligen 4.000-K-Gruppe.
+
+Bei 2.700 K stammen die 75 Vergleiche der Klasse 90 aus nur 14 Familien. Ihr Median liegt bei `r zahl(100 * warm$mitte)` %. Ziehen wir die Familien `r zahl(b$B, 0)`-mal mit Zurücklegen, reichen die mittleren 95 % der Mediane von `r zahl(100 * warm$unten)` bis `r zahl(100 * warm$oben)` %. Bei 3.000 K ist die [Spanne in beiden Klassen](analyse.qmd#tbl-varianten) enger.
+
+### Farbwiedergabe {#ra}
+
+Bei gleicher Farbtemperatur vergleichen wir die mittlere Lichtausbeute von Klasse 90 mit der von Klasse 80 innerhalb derselben Familie, desselben Typs und derselben gerundeten Leistung. In `r b$ra_lage$n` solchen Vergleichen erreicht Klasse 90 im Median **`r zahl(100 * b$ra_lage$mitte)` %** der Lichtausbeute von Klasse 80.
+
+### Tunable White {#tw}
+
+Für `r b$tw_lage$n` der `r b$n_tw` Varianten mit einstellbarer Farbtemperatur gibt es passende feste Einstellungen derselben Familie und desselben Typs. Als Vergleich dient der Median bei festen 4.000 K. Fehlt diese Ausführung, verwenden wir den Median aller festen Einstellungen der Gruppe.
+
+Die einstellbaren Varianten erreichen im Median **`r zahl(100 * b$tw_lage$mitte)` %** dieses Vergleichswerts. Ra-Klasse, Leistung und Betriebspunkt können sich dabei unterscheiden. Für eine konkrete Planung kommt es deshalb auf die Produktdaten der vorgesehenen Einstellung an. [Bildung der Vergleichsgruppen](analyse.qmd#vergleiche)
+
+## Der Leuchtentyp erklärt den größten Anteil der Streuung {#modelle}
+
+Der Leuchtentyp allein erklärt in einem linearen Modell `r zahl(100 * b$anpassung$R2[1])` % der beobachteten Streuung. Ra-Klasse und Farbtemperatur erhöhen diesen Anteil um `r zahl(100 * (b$anpassung$R2[3] - b$anpassung$R2[1]))` Prozentpunkte auf **`r zahl(100 * b$anpassung$R2[3])` %**. Die Analyse umfasst 1.679 Varianten. Die sieben Lichtdecken bleiben wegen der kleinen Gruppen außerhalb der Modelle.
+
+Ein Teil der Unterschiede hängt mit mehreren Merkmalen gleichzeitig zusammen. So sind hohe Farbtemperaturen in der Stichprobe besonders häufig bei Hallenleuchten. Die [Shapley-Zerlegung](analyse.qmd#modelle) verteilt die gemeinsam erklärte Streuung, indem sie alle sechs Reihenfolgen der drei Merkmale berücksichtigt [@shapley1953; @israeli2007]. Auch dabei trägt der Leuchtentyp am meisten zur Erklärung bei.
+
+Wir unterscheiden die **Herstellergruppen** *Technisch*, *Architektur/Design* und *Projektmarke*. Diese Einteilung gilt jeweils für eine ganze Marke. Vergleichen wir Leuchten gleichen Typs bei gleicher Ra-Klasse und Farbtemperatur, erklärt die Herstellergruppe nur `r zahl(100 * (b$anpassung$R2[4] - b$anpassung$R2[3]), 2)` zusätzliche Prozentpunkte der Streuung. Zwischen Produktfamilien derselben Marke bleiben dagegen erhebliche Unterschiede. Pro Marke sind zwischen `r b$markenumfang[1]` und `r b$markenumfang[2]` Varianten im Modell vertreten. Die [Auswahl der Familien und Marken](analyse.qmd#familien) erlaubt keine verlässliche Rangliste der Hersteller.
+
+## Die Produktauswahl prägt die Ergebnisse {#grenzen}
+
+Die Ergebnisse beschreiben die gezielt ausgewählten Produkte. In der Marktübersicht zählt jede einbezogene Variante einmal, unabhängig davon, wie oft sie verkauft wird. Auf 3.000 und 4.000 K entfallen `r zahl(100 * sum(b$markt_k$n[b$markt_k$kelvin %in% c(3000, 4000)]) / b$markt$n)` % der Varianten mit fester Farbtemperatur. Besonders bei kleinen Gruppen können einzelne Produktfamilien die Ergebnisse prägen.
+
+Die Recherche umfasst auch ältere Unterlagen und eingestellte Produkte. Im Supplement zeigen wir an [elf ausgewählten Einträgen](analyse.qmd#quellencheck), wie sich die Auswahl auf die Mediane auswirkt.
+
+**Für die Planung** gilt eine einfache Regel. Wer den Leuchtentyp bereits kennt, kann die benötigte Leistung mit dem [Median für diesen Typ und die vorgesehene Ra-Klasse](analyse.qmd#typen) schätzen. Eine zweite Rechnung mit dem unteren und dem oberen Quartil zeigt, wie stark die Schätzung schon innerhalb der mittleren Hälfte der erfassten Werte schwankt. Einzelne Produkte können außerhalb dieser Spanne liegen.
+
+## Anwendung in der Lichtplanung {#anwendung}
+
+### Bei 4.000 K liegt der Median nahe am Referenzwert
+
+In frühen Planungsphasen steht der benötigte Lichtstrom oft schon fest, die konkrete Leuchte aber noch nicht. Dann kann man die elektrische Leistung mit einer einzigen Lichtausbeute für jede Farbtemperatur schätzen. Wir prüfen diese Vereinfachung an den erfassten Produkten.
+
+Als **Referenzwerte** verwenden wir acht vorgegebene Lichtausbeuten aus den Planungsbeispielen des für 2027 angekündigten Fachbuchs [*Licht richtig planen*](#buch) [@lang2027]. Sie gehen auf eine Recherche der Buchautoren von 2024 zurück. Die Werte hängen allein von der Farbtemperatur ab. Wir vergleichen sie mit der Marktstichprobe von 2026.
+
+Für die Schaltstufe bei 4.500 K fehlt ein Referenzwert. Für 2.200 K ist ein Wert vorgegeben, aber in der Stichprobe gibt es keine passende Leuchte. Damit bleiben **`r zahl(b$gesamt$n, 0)` Varianten** für den Vergleich. Davon erreichen oder übertreffen **`r b$gesamt$erreicht` (`r zahl(100 * b$gesamt$anteil)` %)** die jeweilige Referenz.
+
+```{r}
+#| label: tbl-niveau
+#| tbl-cap: "Referenzwert und Median der Stichprobe in lm/W. Die letzten beiden Spalten geben für jede Farbtemperatur an, wie viele Varianten mindestens den Referenzwert erreichen."
+b$niveau |>
+  select(kelvin, ref, mitte, erreicht, anteil) |>
+  gt(id = "niveau", locale = "de") |>
+  cols_label(kelvin = "K", ref = "Referenz", mitte = "Median",
+             erreicht = "Anzahl", anteil = "Anteil") |>
+  tab_spanner(label = "≥ Referenz", columns = c(erreicht, anteil)) |>
+  fmt_integer(kelvin, use_seps = TRUE) |>
+  fmt_number(mitte, decimals = 1) |>
+  fmt_percent(anteil, decimals = 1) |>
+  sub_missing(missing_text = "–") |>
+  berichtstabelle()
+```
+
+Bei **4.000 K** kommt der Median der Stichprobe mit `r zahl(b$lage4$mitte[1])` lm/W dem Referenzwert von 136 lm/W nahe. Für 4.000 lm ergeben sich mit diesem Referenzwert `r zahl(b$rechenbeispiel[1])` W. Im [Rechenbeispiel](#planung) ergaben sich für das Lichtband `r zahl(band$watt)` W und für das Downlight `r zahl(down$watt)` W. Die Rechnung mit dem pauschalen Wert überschätzt also die Leistung für das Lichtband und unterschätzt sie für das Downlight.
+
+Bei **2.700 K** erreichen nur 21 von 111 Varianten die Referenz. Bei **5.000 und 6.500 K** liegen die Mediane darüber. Bei **5.700 K** liegt der Median der neun Varianten mit 123 lm/W darunter.
+
+```{r}
+#| label: fig-temperatur
+#| fig-cap: "Die blaue Linie verbindet die Referenzwerte. Graue Boxen zeigen Ra-Klasse 80, weiße Klasse 90. Die Farbtemperaturen sind in gleichen Abständen angeordnet. Die Boxen sind wie in Abbildung 1 zu lesen."
+#| fig-alt: "Bei 3000, 3500 und 4000 K liegt der Median der Klasse 80 über und der Klasse 90 unter der Referenz. Bei 2200 K liegen keine Daten vor."
+#| out-width: "100%"
+ausgeben("02_farbtemperatur", 9, function() abb_temperatur(b))
+```
+
+### Die Gruppenmediane liegen nahe an der Referenzkurve {#verlauf}
+
+Wie im [Familienvergleich](#varianten) setzen wir für jede Gruppe den Wert bei 4.000 K gleich 100 %. Die Referenzkurve beziehen wir ebenfalls auf ihren eigenen Wert bei 4.000 K. So vergleichen wir die relative Änderung unabhängig vom Ausgangsniveau.
+
+```{r}
+#| label: fig-verlauf
+#| fig-cap: "Kleine Punkte zeigen Vergleiche innerhalb einer Produktfamilie mit ihrer 4.000-K-Gruppe. Große Punkte markieren ab fünf Vergleichen den Median je Klasse. Die schwarze Linie zeigt den relativen Verlauf der Referenzwerte. Bei 4.000 K sind alle drei Werte definitionsgemäß 100 %. Der Einzelvergleich bei 4.500 K steht wegen der fehlenden Referenz nur im Supplement."
+#| fig-alt: "Bei 2700 K liegt der Median der Klasse 90 bei rund 90 Prozent des Vergleichswerts bei 4000 K, bei 3000 K liegen beide Klassen nahe 95 Prozent. Einzelwerte streuen stärker."
+#| out-width: "100%"
+ausgeben("03_varianten", 8.5, function() abb_verlauf(b))
+```
+
+```{=typst}
+#pagebreak(weak: true)
+```
+
+Bei 3.000 K erreichen beide Ra-Klassen rund 95 % ihres jeweiligen Werts bei 4.000 K, die Referenz 92,6 %. Bei 2.700 K liegen Klasse 90 (89,9 %) und Referenz (89,7 %) dicht beieinander. Trotz ähnlicher relativer Änderung kann der absolute Median unter der Referenz liegen (@tbl-niveau), wenn die Ausgangswerte verschieden sind.
+
+Der größte Abstand eines **Gruppenmedians** zur Kurve beträgt `r zahl(max(abs(b$kurve$differenz), na.rm = TRUE), 2)` Prozentpunkte. Er betrifft die Gruppe der Klasse 90 bei 5.000 K, die nur fünf Vergleiche umfasst. **Einzelne Varianten** weichen stärker ab. Bei `r b$abstaende$mehr_als_zehn` von `r b$abstaende$n` [Einzelvergleichen mit Referenz](analyse.qmd#kurvenvergleich) beträgt der Abstand mehr als zehn Prozentpunkte.
+
+### Lichtbänder liegen über der Referenz, Downlights darunter {#quotienten}
+
+Für @fig-anteil setzen wir bei **jeder Farbtemperatur** den dort geltenden Referenzwert gleich 100 %. Eine Variante mit 90 % liefert bei gleicher elektrischer Leistung 10 % weniger Lichtstrom als angesetzt.
+
+```{r}
+#| label: fig-anteil
+#| fig-cap: "Lichtausbeute von 1.685 Varianten in Prozent des jeweiligen Referenzwerts. Die blaue Linie markiert 100 %. Die Typen sind nach dem gemeinsamen Median beider Ra-Klassen sortiert."
+#| fig-alt: "Bei Lichtbändern liegen beide Klassen im Median über der Referenz, bei Downlights darunter. Bei Steh- und Einbauleuchten liegen die Mediane nahe bei 100 Prozent."
+#| out-width: "100%"
+invisible(ausgeben("04_referenzanteil_SW", 9.2, function() abb_typ(b, TRUE, TRUE)))
+ausgeben("04_referenzanteil", 9.2, function() abb_typ(b, relativ = TRUE))
+```
+
+Über beide Klassen zusammen liegen Lichtbänder im Median bei 130,3 % der Referenz, Hallenleuchten bei 117,8 % und Downlights bei 88,6 %. Für denselben Lichtstrom würde eine Rechnung mit der Referenz bei Lichtbändern und Hallenleuchten tendenziell zu viel Leistung ansetzen, bei Downlights zu wenig.
+
+Über alle Leuchtentypen hinweg erreicht Klasse 80 im Median `r zahl(100 * b$klassen$relation[1])` % der Referenzlichtausbeute, Klasse 90 erreicht `r zahl(100 * b$klassen$relation[2])` %. Bei gleichem Lichtstrom entspricht das rechnerisch `r zahl(100 * b$klassen$leistung[1])` % bzw. `r zahl(100 * b$klassen$leistung[2])` % der angesetzten Leistung. Die beiden Klassen enthalten unterschiedliche Leuchtentypen und Familien.
+
+Solange die Bauform offen ist, bietet die Referenz eine erste Orientierung. Stehen Bauform, Lichtverteilung und Farbwiedergabe fest, helfen [typische Werte dieser Produktgruppe](analyse.qmd#typvergleich) bei der Schätzung. Für die endgültige Berechnung zählen die Daten der gewählten Leuchte. Für die installierte Leistung pro Fläche braucht man zusätzlich die beleuchtete Fläche, für den Energiebedarf auch Betriebszeiten und Regelung.
+
+### Herkunft der Referenzwerte {#buch}
+
+Dieter Lang, Peter Dehoff, Mathias Wambsganß und Johannes Zauner nutzen die Referenzwerte im Buch *Licht richtig planen. Human Centric Lighting verstehen und umsetzen* zur Abschätzung der elektrischen Leistung aus dem simulierten Lichtstrom. Das Buch erscheint voraussichtlich 2027 bei Hüthig.
+
+## Daten und Abbildungen {#dateien}
+
+::: {.content-visible when-format="html"}
+Das [GitHub-Repository](https://github.com/mawa-things/Review-Leuchtenlichtausbeute_2026) enthält die Erhebungsdaten, den Quelltext des Berichts und die R-Analyse. Die folgenden Dateien sind auch im Offline-Paket verfügbar.
+
+- [Bericht als PDF](Lichtausbeute_LED-Innenleuchten_2026.pdf){download="Lichtausbeute_LED-Innenleuchten_2026.pdf"}
+- [Bericht als Word-Datei (DOCX)](Lichtausbeute_LED-Innenleuchten_2026.docx){download="Lichtausbeute_LED-Innenleuchten_2026.docx"}
+- [Recherchemappe mit Quellen (Excel)](daten/Leuchtenlichtausbeuten_Recherche.xlsx)
+- [Lichtausbeute nach Leuchtentyp und Ra-Klasse (CSV)](ergebnisse/markt_leuchtentypen.csv)
+- [Lichtausbeute nach Farbtemperatur (CSV)](ergebnisse/markt_farbtemperatur.csv)
+- [Weitere Tabellen und Reproduktion der Analyse](analyse.qmd#reproduktion)
+
+### Abbildungen für den Druck
+
+| Abbildung | Farbe | Schwarzweiß |
+|:---|:---|:---|
+| 1 · Leuchtentypen | [PDF](abbildungen/01_leuchtentypen.pdf) · [SVG](abbildungen/01_leuchtentypen.svg) | [PDF](abbildungen/01_leuchtentypen_SW.pdf) · [SVG](abbildungen/01_leuchtentypen_SW.svg) |
+| 2 · Farbtemperatur | [PDF](abbildungen/02_farbtemperatur.pdf) · [SVG](abbildungen/02_farbtemperatur.svg) | |
+| 3 · Variantenvergleich | [PDF](abbildungen/03_varianten.pdf) · [SVG](abbildungen/03_varianten.svg) | |
+| 4 · Referenzvergleich | [PDF](abbildungen/04_referenzanteil.pdf) · [SVG](abbildungen/04_referenzanteil.svg) | [PDF](abbildungen/04_referenzanteil_SW.pdf) · [SVG](abbildungen/04_referenzanteil_SW.svg) |
+
+:::
+
+::: {.content-visible when-format="typst"}
+Das [R-Supplement](analyse.qmd) dokumentiert die Auswertung von den Produktangaben bis zu den Modellvergleichen. Im [GitHub-Repository](https://github.com/mawa-things/Review-Leuchtenlichtausbeute_2026) finden Sie den Bericht, die [Recherchemappe mit den Quellen](daten/Leuchtenlichtausbeuten_Recherche.xlsx), die [Ergebnistabellen](ergebnisse/) und alle [Abbildungen](abbildungen/) als PDF, SVG und PNG. Für die Offline-Nutzung öffnen Sie nach dem Entpacken des Projekts die Datei `docs/index.html`.
+:::
+
+::: {.content-visible when-format="docx"}
+Das [R-Supplement](analyse.qmd) enthält die Auswertung mit allen Tabellen. Im [GitHub-Repository](https://github.com/mawa-things/Review-Leuchtenlichtausbeute_2026) stehen die Erhebungsdaten, der Quelltext und die Abbildungen als PDF, SVG und PNG bereit. Die folgenden Links öffnen die Dateien im entpackten Offline-Paket.
+
+- [Recherchemappe mit den Produktangaben und Quellen (Excel)](daten/Leuchtenlichtausbeuten_Recherche.xlsx)
+- [Lichtausbeute nach Leuchtentyp und Ra-Klasse (CSV)](ergebnisse/markt_leuchtentypen.csv)
+- [Lichtausbeute nach Farbtemperatur (CSV)](ergebnisse/markt_farbtemperatur.csv)
+:::
+
+{{< include _hinweise.qmd >}}
+
+::: {.content-visible when-format="typst"}
+## Literatur und Software {#literatur}
+
+::: {#refs}
+:::
+:::

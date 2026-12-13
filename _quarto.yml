@@ -1,0 +1,68 @@
+project:
+  type: website
+  output-dir: docs
+  resources:
+    - "daten/*.xlsx"
+    - "pruefung/anova.R"
+    - "CITATION.cff"
+    - "LICENSE"
+  post-render:
+    - R/kopieren.R
+  render:
+    - analyse.qmd
+    - index.qmd
+
+website:
+  title: "Marktrecherche 2026"
+  search: false
+  navbar:
+    left:
+      - href: index.qmd
+        text: Bericht
+      - href: analyse.qmd
+        text: Supplement · R-Analyse
+    right:
+      - href: "https://github.com/mawa-things/Review-Leuchtenlichtausbeute_2026"
+        text: Repository
+        icon: github
+  page-footer:
+    left: "Mathias Wambsganß und Johannes Zauner"
+    center: "[Nutzung und Zitation](index.qmd#zitation)"
+    right: "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de)"
+
+author:
+  - name: Mathias Wambsganß
+    orcid: "0009-0001-5887-7169"
+    affiliation: "Fakultät für Innenarchitektur, Architektur und Design (IAD), Technische Hochschule Rosenheim, Rosenheim, Deutschland"
+  - name: Johannes Zauner
+    orcid: "0000-0003-2171-4566"
+    affiliation: "Technical University of Munich, TUM School of Medicine and Health, Department Health and Sport Sciences, Munich, Germany"
+citation:
+  id: WambsganssZauner2026
+  type: dataset
+  title: "Lichtausbeute von LED-Innenleuchten – Marktrecherche 2026"
+  issued: "2026"
+  url: "https://github.com/mawa-things/Review-Leuchtenlichtausbeute_2026"
+  note: "Datensatz mit Bericht und R-Supplement. Datenstand 6. Dezember 2026."
+bibliography: literatur.bib
+link-citations: true
+link-bibliography: true
+reference-section-title: "Literatur und Software"
+appendix-cite-as: bibtex
+lang: de
+engine: knitr
+format:
+  html:
+    theme: default
+    toc: true
+    toc-depth: 2
+    toc-title: "Auf dieser Seite"
+    code-fold: false
+    code-overflow: wrap
+    code-copy: true
+    embed-resources: true
+execute:
+  echo: true
+  cache: false
+  error: false
+  message: false

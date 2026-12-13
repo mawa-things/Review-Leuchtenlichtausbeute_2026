@@ -1,0 +1,11 @@
+# PDF und Office-Dateien müssen auch beim Checkout unter Windows bytegleich bleiben.
+*.pdf binary
+*.docx binary
+*.xlsx binary
+*.png binary
+
+# Quarto bettet JavaScript, Schriften und Bilder in die HTML-Ausgaben ein.
+# Für den Textvergleich dienen die zugehörigen Quarto- und R-Quellen.
+docs/*.html linguist-generated=true -diff
+docs/abbildungen/*.svg linguist-generated=true
+docs/ergebnisse/*.csv linguist-generated=true

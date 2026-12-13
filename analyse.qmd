@@ -1,0 +1,992 @@
+---
+title: "Auswertung der Marktrecherche in R"
+subtitle: "LED-Innenleuchten 2026 · Daten, Methoden und Ergebnisse"
+---
+
+[Zum Bericht](index.qmd) · [Daten und R-Code auf GitHub](https://github.com/mawa-things/Review-Leuchtenlichtausbeute_2026) · [Nutzung und Zitation](#zitation)
+
+Wir untersuchen, wie die Lichtausbeute von LED-Innenleuchten mit Leuchtentyp, Farbtemperatur und Farbwiedergabe zusammenhängt. Dazu vergleichen wir einzelne Varianten und prüfen, wie sich die Ergebnisse bei anderer Gewichtung der Produktfamilien und Marken verändern.
+
+Die Analyse läuft in R [@rcore]. Wir lesen die Recherchemappe mit *readxl* ein [@pkgreadxl], bereiten die Daten mit *dplyr* und *tidyr* auf [@pkgdplyr; @pkgtidyr] und erstellen die Tabellen mit *gt* [@pkggt].
+
+## Von den Quellen zur Stichprobe {#daten}
+
+Grundlage ist das Blatt *Daten* der [Recherchemappe](daten/Leuchtenlichtausbeuten_Recherche.xlsx). Eine Zeile steht für eine dokumentierte Ausführung oder Einstellung. Auch mehrere Einstellungen eines Artikels können eigene Zeilen bilden. In drei Erhebungsrunden vom 28. November bis 6. Dezember 2026 haben wir Produktseiten, Datenblätter, Kataloge und Einträge aus Planungssoftware ausgewertet.
+
+Für ERCO dokumentiert das Blatt *Hinweise* 277 Produktdatenblätter der Edition 2026, die von der Herstellerwebsite heruntergeladen und automatisiert ausgelesen wurden. Für jede Erhebungsrunde verzeichnet das Protokoll Stichprobenkontrollen. Die [Sensitivitätsanalyse](#quellencheck) untersucht den Einfluss einzelner Produktangaben auf die Ergebnisse.
+
+```{r}
+#| label: einlesen
+#| message: false
+library(readxl)
+library(dplyr)
+library(tidyr)
+library(gt)
+library(lme4)
+
+datei <- "daten/Leuchtenlichtausbeuten_Recherche.xlsx"
+roh <- read_excel(datei, sheet = "Daten", guess_max = 5000) |>
+  mutate(zeile = row_number() + 1L)
+
+stopifnot(nrow(roh) == 2126, all(roh$`verwendet (1/0)` %in% 0:1),
+          all((roh$`verwendet (1/0)` == 1) == is.na(roh$Ausschluss)))
+```
+
+```{r}
+#| label: tabellenformat
+#| code-fold: true
+#| code-summary: "Zahlenformat und Darstellung der Tabellen"
+zahl <- function(x, stellen = 1) {
+  formatC(x, format = "f", digits = stellen, decimal.mark = ",", big.mark = ".")
+}
+tabelle <- function(d, id) {
+  gt(d, id = id, locale = "de") |>
+    tab_options(table.width = pct(100), table.font.size = px(15),
+                data_row.padding = px(6), table.font.names = "inherit")
+}
+```
+
+Das Feld *verwendet (1/0)* kennzeichnet die Auswahl. Zeilen mit dem Wert 1 gehen in die Analyse ein. Bei Zeilen mit dem Wert 0 nennt die Spalte *Ausschluss* den Grund.
+
+```{r}
+#| label: tbl-ausschluss
+#| tbl-cap: "Ausgeschlossene Zeilen nach dem in der Recherche vermerkten Grund. CCT steht für die ähnlichste Farbtemperatur."
+aus <- roh |> filter(!is.na(Ausschluss)) |> count(Ausschluss, sort = TRUE)
+aus |> tabelle("ausschluss") |> cols_label(n = "Zeilen")
+```
+
+Nach `r sum(aus$n)` Ausschlüssen bleiben `r zahl(nrow(roh) - sum(aus$n), 0)` Zeilen. Zielgröße ist der Leuchtenlichtstrom in Lumen geteilt durch die elektrische Systemleistung in Watt einschließlich Betriebsgerät [@cie2020, Abschnitt 17-21-089]. Fehlt eine der beiden Größen, nutzen wir den erfassten Quellenwert. Die Spalte *lm/W verwendet* enthält gerundete Werte. Für die Rechnung verwenden wir die volle Genauigkeit.
+
+```{r}
+#| label: lichtausbeute
+daten <- roh |>
+  filter(`verwendet (1/0)` == 1) |>
+  transmute(zeile, marke = Hersteller, gruppe = Segment,
+            familie = Familie, artikel = Artikel, typ = Typ,
+            ra = `Ra-Klasse`, kelvin = `CCT [K]`,
+            tw = `Tunable White` == "ja",
+            lumen = `Lichtstrom [lm]`, watt = `Leistung [W]`,
+            berechnet = !is.na(lumen) & !is.na(watt),
+            eta = coalesce(lumen / watt, `lm/W (Quelle)`),
+            abweichung = abs(eta - `lm/W verwendet`),
+            id = interaction(marke, familie, drop = TRUE))
+daten |> count(berechnet, tw)
+```
+
+Für `r sum(!daten$berechnet)` Zeilen verwenden wir die Lichtausbeute aus der Quelle. Alle berechneten und übernommenen Werte stimmen innerhalb der Rundungsgenauigkeit mit der Spalte *lm/W verwendet* überein.
+
+```{r}
+#| label: pruefe-eingang
+#| code-fold: true
+#| code-summary: "Vollständigkeit, Rundung und Zuordnung der Marken prüfen"
+stopifnot(nrow(daten) == 1829, all(is.finite(daten$eta)), all(daten$eta > 0),
+          all(daten$abweichung <= 0.050001), all(daten$ra %in% c(80, 90)),
+          !anyNA(daten$id), !anyNA(daten$tw), !anyNA(daten$typ),
+          !anyNA(roh$Quelle[roh$`verwendet (1/0)` == 1]),
+          n_distinct(daten$marke, daten$gruppe) == n_distinct(daten$marke))
+```
+
+Eine **Familie** umfasst alle Zeilen mit derselben Marke und demselben Familiennamen. So ergeben sich `r n_distinct(daten$id)` Familien. Varianten können sich in Länge, Leistung, Optik, Lichtfarbe oder Montageart unterscheiden. Die Spalte *Segment* ordnet jede Marke einer Herstellergruppe zu. Die Zuordnung gilt für die gesamte Marke, auch wenn sie Produkte mehrerer Kategorien anbietet.
+
+```{r}
+#| label: tbl-marken
+#| tbl-cap: "Hersteller und Marken in den einbezogenen Zeilen."
+marken <- daten |>
+  summarise(Anzahl = n_distinct(marke),
+            Marken = paste(sort(unique(marke)), collapse = ", "),
+            .by = gruppe) |> arrange(gruppe)
+marken |> tabelle("marken") |> cols_label(gruppe = "Gruppe")
+```
+
+Der allgemeine Farbwiedergabeindex *R*~a~ beschreibt die Farbwiedergabe im Vergleich zu einer Bezugslichtart [@cie1995]. Wir verwenden die Ra-Klassen 80 und 90 der Recherche. Das gesonderte Feld *Ra (Quelle)* ist bei `r sum(is.na(roh[["Ra (Quelle)"]]) & roh[["verwendet (1/0)"]] == 1)` einbezogenen Zeilen leer. Die Angabe „Ra ≥ 80“ bezeichnet einen Mindestwert.
+
+## Lichtausbeute der erfassten Varianten {#markt}
+
+Wir unterscheiden feste Farbtemperaturen und stufenlos einstellbare Leuchten (*Tunable White*). Einzeln dokumentierte Schaltstufen zählen als feste Einstellungen. Bei Tunable White hängt die Lichtausbeute vom Betriebspunkt ab. Diese Varianten untersuchen wir [gesondert](#tw).
+
+Der Median teilt die sortierte Stichprobe in zwei Hälften. Die mittleren 50 % liegen zwischen dem ersten und dem dritten Quartil (Q1 und Q3). Wir verwenden die in R voreingestellte lineare Interpolation der Stichprobenquantile (Typ 7) [@hyndman1996].
+
+```{r}
+#| label: marktstichprobe
+lage <- function(x) {
+  tibble(n = length(x), q1 = quantile(x, .25), mitte = median(x),
+         q3 = quantile(x, .75))
+}
+fest <- daten |> filter(!tw)
+markt <- fest |>
+  summarise(lage(eta), marken = n_distinct(marke), familien = n_distinct(id))
+markt
+```
+
+Bei `r zahl(markt$n, 0)` festen Einstellungen aus `r markt$familien` Familien beträgt der Median `r zahl(markt$mitte)` lm/W. Dieser Wert fasst sehr unterschiedliche Produkte zusammen. Deshalb betrachten wir als Nächstes die Verteilung innerhalb der einzelnen Leuchtentypen.
+
+## Leuchtenarten und -typen {#typen}
+
+Die Klassifikation verbindet Bauform, Montage und Lichtverteilung. *Einbau* umfasst auch Einlegeleuchten und Panels, *asymmetrisch* unter anderem Wandfluter und Tafelleuchten. Für die Reihenfolge der Typen verwenden wir den Median der Klasse 80 wie in [Abbildung 1 des Berichts](index.qmd#fig-typen).
+
+```{r}
+#| label: streuung
+absolut <- fest |>
+  summarise(lage(eta), familien = n_distinct(id), iqr = IQR(eta),
+            cv = sd(eta) / mean(eta), .by = c(typ, ra))
+reihenfolge <- absolut |> filter(ra == 80) |> arrange(desc(mitte)) |> pull(typ)
+absolut <- absolut |> arrange(ra, match(typ, reihenfolge))
+```
+
+```{r}
+#| label: tbl-streuung
+#| tbl-cap: "Lichtausbeute in lm/W bei festen Einstellungen. IQR ist die Differenz Q3 minus Q1. Der Variationskoeffizient (CV) ist die Standardabweichung geteilt durch den Mittelwert."
+absolut |> mutate(ra = paste("Ra-Klasse", ra)) |>
+  gt(groupname_col = "ra", rowname_col = "typ", id = "streuung", locale = "de") |>
+  tab_stubhead(label = "Typ") |>
+  cols_label(familien = "Familien", q1 = "Q1", mitte = "Median", q3 = "Q3",
+             iqr = "IQR", cv = "CV") |>
+  fmt_number(c(q1, mitte, q3, iqr), decimals = 1) |>
+  fmt_percent(cv, decimals = 1) |>
+  tab_options(table.width = pct(100), table.font.size = px(15))
+```
+
+Die Streuung ist auch innerhalb eines Typs beträchtlich. Bei direkt strahlenden Pendelleuchten der Klasse 90 umfasst die mittlere Hälfte rund 36 lm/W. Die vier Lichtbandvarianten der Klasse 90 stammen nur aus zwei Familien. Ein kleiner IQR bei so wenigen Beobachtungen ist kein verlässliches Maß für das Angebot.
+
+Die Downlights der Klasse 90 zeigen besonders deutlich, wie stark eine einzelne Marke in der Stichprobe vertreten sein kann.
+
+```{r}
+#| label: markengewicht
+down <- fest |> filter(typ == "Downlight", ra == 90)
+down_familien <- down |> summarise(wert = median(eta), .by = id)
+down |> summarise(n = n(), ERCO = sum(marke == "ERCO"),
+                   alle = median(eta), ohne_ERCO = median(eta[marke != "ERCO"]),
+                   je_Familie = median(down_familien$wert))
+```
+
+ERCO stellt `r sum(down$marke == "ERCO")` von `r nrow(down)` Varianten. Ohne diese Marke verschiebt sich der Median von `r zahl(median(down$eta))` auf `r zahl(median(down$eta[down$marke != "ERCO"]))` lm/W. Bei gleichem Gewicht je Familie liegt er bei `r zahl(median(down_familien$wert))` lm/W. Diese Rechnungen zeigen, wie sich die Zusammensetzung auswirkt. Sie ersetzen keine Gewichtung nach Verkaufszahlen.
+
+## Farbtemperatur und Zusammensetzung {#temperatur}
+
+Je Farbtemperatur zählen wir Varianten, Produktfamilien und Marken. Eine Familie kann bei mehreren Temperaturen vorkommen. Für die Gesamtzahl zählen wir sie deshalb nur einmal.
+
+```{r}
+#| label: markt-temperatur
+markt_k <- fest |>
+  summarise(lage(eta), familien = n_distinct(id), marken = n_distinct(marke),
+            .by = kelvin) |>
+  arrange(kelvin)
+```
+
+```{r}
+#| label: tbl-markt-k
+#| tbl-cap: "Alle festen Einstellungen nach Farbtemperatur. Quartile und Median in lm/W. Bei 4.500 K gibt es nur einen Einzelwert."
+markt_k |> tabelle("markt-k") |>
+  cols_label(kelvin = "K", familien = "Familien", marken = "Marken",
+             q1 = "Q1", mitte = "Median", q3 = "Q3") |>
+  fmt_number(c(q1, mitte, q3), decimals = 1)
+```
+
+Die beiden größten Gruppen sind die Varianten bei 3.000 und 4.000 K. Ob ihre Mediane direkt vergleichbar sind, hängt unter anderem davon ab, welche Leuchtentypen und Ra-Klassen die jeweiligen Gruppen enthalten.
+
+```{r}
+#| label: tbl-mix
+#| tbl-cap: "Zusammensetzung der Stichprobe. Die Spalten rechts von n zählen Teilmengen, die sich überschneiden können."
+mix <- fest |>
+  summarise(n = n(), Ra90 = sum(ra == 90),
+            Design = sum(gruppe == "Architektur/Design"),
+            Downlights = sum(typ == "Downlight"),
+            Industrie = sum(typ %in% c("Halle", "Lichtband")),
+            .by = kelvin) |> arrange(kelvin)
+mix |> tabelle("mix") |>
+  cols_label(kelvin = "K", Ra90 = "Klasse 90", Design = "Architektur/Design",
+             Industrie = "Halle oder Lichtband")
+```
+
+Bei 5.000 und 6.500 K überwiegen Hallenleuchten und Lichtbänder. Bei 5.700 K sind es nur vier von neun Varianten. Damit fehlt die Grundlage für eine einheitliche Aussage über alle Farbtemperaturen oberhalb von 4.000 K.
+
+### Die Gewichtung der Familien verändert den Median bei 4.000 K {#gewichtung}
+
+Die Gewichtung nach Varianten gibt Familien mit vielen Ausführungen mehr Einfluss. Für einen zweiten Blick erhält jede Familie innerhalb einer Marke genau einen Wert, den Median ihrer Varianten bei 4.000 K.
+
+```{r}
+#| label: gewicht
+k4 <- fest |> filter(kelvin == 4000)
+familien4 <- k4 |> summarise(eta = median(eta), .by = id)
+lage4 <- bind_rows(Varianten = lage(k4$eta), Familien = lage(familien4$eta),
+                   .id = "Einheit")
+```
+
+```{r}
+#| label: tbl-gewicht
+#| tbl-cap: "Verteilung bei 4.000 K in lm/W mit zwei verschiedenen Gewichtungen."
+lage4 |> tabelle("gewicht") |>
+  cols_label(q1 = "Q1", mitte = "Median", q3 = "Q3") |>
+  fmt_number(c(q1, mitte, q3), decimals = 1)
+```
+
+Der Median sinkt von `r zahl(lage4$mitte[1])` auf `r zahl(lage4$mitte[2])` lm/W. Um die Empfindlichkeit gegenüber der Markenauswahl zu beurteilen, ziehen wir in einem Cluster-Bootstrap ganze Marken mit Zurücklegen [@efron1979; @field2007]. Mit jeder gezogenen Marke gehen alle ihre 4.000-K-Zeilen gemeinsam in den Median ein. So bleiben auch Abhängigkeiten innerhalb der Produktfamilien erhalten.
+
+```{r}
+#| label: bootstrap
+RNGkind("Mersenne-Twister", "Inversion", "Rejection")
+set.seed(2026)
+B <- 5000L
+bloecke <- split(k4$eta, factor(k4$marke, levels = sort(unique(k4$marke), method = "radix")))
+simulation <- replicate(B, {
+  ziehung <- sample.int(length(bloecke), replace = TRUE)
+  median(unlist(bloecke[ziehung], use.names = FALSE))
+})
+bereich <- quantile(simulation, c(.025, .975))
+round(bereich, 1)
+```
+
+Die mittleren 95 % der `r zahl(B, 0)` Bootstrap-Mediane liegen zwischen `r zahl(bereich[1])` und `r zahl(bereich[2])` lm/W. Dieses Intervall beschreibt die Variation beim erneuten Ziehen aus den `r length(bloecke)` hier vertretenen Marken. Die gezielte Auswahl der Marken erlaubt keine Aussage zur Abdeckung eines Marktmedians.
+
+Zum Vergleich ziehen wir bei jeder Farbtemperatur mit mindestens zwei Beobachtungen einzelne Varianten mit Zurücklegen. Dieser Bootstrap behandelt die Zeilen als unabhängig. Beide Verfahren nutzen 5.000 Wiederholungen und den Startwert 2026.
+
+```{r}
+#| label: zeilenbootstrap
+set.seed(2026)
+einzeln <- fest |> filter(n() >= 2, .by = kelvin) |> arrange(kelvin) |>
+  reframe(grenze = c("unten", "oben"),
+          wert = quantile(replicate(B, median(sample(eta, replace = TRUE))),
+                          c(.025, .975)), .by = kelvin) |>
+  pivot_wider(names_from = grenze, values_from = wert)
+```
+
+```{r}
+#| label: tbl-intervalle
+#| tbl-cap: "Mittlere 95 % der simulierten Mediane in lm/W bei 5.000 Wiederholungen je Farbtemperatur. Diese Intervalle berücksichtigen keine Abhängigkeiten innerhalb der Marken."
+einzeln |> tabelle("intervalle") |>
+  cols_label(kelvin = "K", unten = "2,5. Perzentil", oben = "97,5. Perzentil") |>
+  fmt_number(c(unten, oben), decimals = 1)
+```
+
+Bei 4.000 K ist der Bereich mit einzeln gezogenen Zeilen enger als mit ganzen Marken. Bei wenigen Beobachtungen, besonders bei 5.700 K, haben einzelne Produkte großen Einfluss auf die Grenzen.
+
+### Leuchtentypen bei gleicher Lichtfarbe und Farbwiedergabeklasse {#vergleich4000}
+
+Für einen Vergleich bei 4.000 K halten wir auch die Ra-Klasse konstant. Die folgenden Gruppenmediane beziehen sich auf alle Leuchten eines Typs in Klasse 80. Die letzte Spalte zeigt beispielhaft, welche Leistung sich beim jeweiligen Median für 4.000 lm ergeben würde.
+
+```{r}
+#| label: typen4000
+typ4 <- k4 |> filter(ra == 80) |>
+  summarise(lage(eta), familien = n_distinct(id), .by = typ) |>
+  mutate(watt = 4000 / mitte) |>
+  arrange(desc(mitte))
+```
+
+```{r}
+#| label: tbl-typen4000
+#| tbl-cap: "Klasse 80 bei 4.000 K. Die Leistung ist für einen einheitlichen Lichtstrom berechnet. Die tatsächlichen Produkte haben unterschiedliche Lichtströme."
+typ4 |> select(typ, n, familien, mitte, watt) |> tabelle("typen4000") |>
+  cols_label(typ = "Typ", familien = "Familien",
+             mitte = "Median (lm/W)", watt = "Leistung (W)") |>
+  fmt_number(c(mitte, watt), decimals = 1)
+```
+
+Auch bei gleicher Farbtemperatur und Ra-Klasse unterscheiden sich die Typen. Die Leistung für denselben Lichtstrom fällt bei Lichtbändern geringer aus als bei Downlights. Beide Typen verteilen das Licht im Raum unterschiedlich.
+
+## Varianten innerhalb einer Familie {#vergleiche}
+
+Für jede Fragestellung bilden wir Vergleichsgruppen aus dem Blatt *Daten*. Alle Gruppen stimmen in Marke, Familie und Leuchtentyp überein. Je nach Vergleich berücksichtigen wir zusätzlich Farbtemperatur, Ra-Klasse und gerundete Leistung. Optik und Länge können innerhalb einer Gruppe variieren.
+
+### Lichtausbeute bei anderer Farbtemperatur
+
+Für den Vergleich fassen wir die elektrischen Leistungen in ganzen Watt zusammen. R rundet halbe Werte zur nächsten geraden Zahl. Bei mehreren passenden Ausführungen bilden wir für die Vergleichsgruppe den arithmetischen Mittelwert der Lichtausbeute.
+
+```{r}
+#| label: gruppen
+leistung <- fest |> filter(!is.na(watt)) |> mutate(w = round(watt))
+gruppen <- leistung |>
+  summarise(mittel = mean(eta), anzahl = n(),
+            .by = c(marke, familie, typ, ra, w, kelvin))
+basis4 <- gruppen |> filter(kelvin == 4000) |> select(-kelvin)
+cct <- leistung |> filter(kelvin != 4000) |>
+  inner_join(basis4, by = join_by(marke, familie, typ, ra, w),
+             relationship = "many-to-one") |>
+  mutate(quotient = eta / mittel)
+cct |> summarise(Vergleiche = n(), Familien = n_distinct(id),
+                  mehrere_Bezugswerte = sum(anzahl > 1))
+```
+
+Jede passende Zeile außerhalb von 4.000 K liefert einen Quotienten. Mehrere Zeilen können denselben Nenner nutzen. Den Mittelwert der Gruppe bei 4.000 K setzen wir jeweils gleich 100 %.
+
+```{r}
+#| label: cct-kurve
+verlauf <- cct |>
+  summarise(lage(quotient), familien = n_distinct(id), .by = c(kelvin, ra)) |>
+  arrange(kelvin, ra)
+```
+
+```{r}
+#| label: tbl-kurve
+#| tbl-cap: "Lichtausbeute der Varianten bezogen auf ihre eigene 4.000-K-Gruppe. Die Quartile beschreiben die Streuung der Einzelvergleiche."
+verlauf |> select(kelvin, ra, n, familien, q1, mitte, q3) |>
+  tabelle("kurve") |>
+  cols_label(kelvin = "K", ra = "Klasse", familien = "Familien",
+             q1 = "Q1", mitte = "Median", q3 = "Q3") |>
+  fmt_percent(c(q1, mitte, q3), decimals = 1)
+```
+
+Bei 3.000 K liegen beide Mediane nahe bei 95 % des Werts bei 4.000 K. Die 75 Vergleiche der Klasse 90 bei 2.700 K stammen aus nur 14 Familien. Wir prüfen, wie sich deren Zusammensetzung auf den Median auswirkt.
+
+#### Die Auswahl der Familien wirkt sich bei 2.700 K besonders stark aus
+
+Bei gleicher Farbtemperatur und Ra-Klasse ziehen wir ganze Familien mit Zurücklegen. Alle zugehörigen Quotienten bleiben zusammen. Wir wiederholen die Ziehung 5.000-mal und berechnen jeweils den Median. Bei weniger als zehn Familien verzichten wir hier auf die Schätzung der Streuung. Diese Grenze ist eine Entscheidung für die Darstellung. Auch oberhalb der Grenze kann eine einzelne Marke viel Gewicht haben.
+
+```{r}
+#| label: familienbootstrap
+set.seed(2026)
+streuung_familien <- function(wert, id) {
+  gruppen <- split(wert, match(id, unique(id)))
+  med <- replicate(B, {
+    ziehung <- sample.int(length(gruppen), replace = TRUE)
+    median(unlist(gruppen[ziehung], use.names = FALSE))
+  })
+  tibble(se = sd(med), unten = quantile(med, .025), oben = quantile(med, .975))
+}
+unsicherheit <- cct |>
+  arrange(kelvin, ra) |>
+  group_by(kelvin, ra) |>
+  filter(n_distinct(id) >= 10) |>
+  reframe(streuung_familien(quotient, id)) |>
+  left_join(verlauf, by = join_by(kelvin, ra), relationship = "one-to-one") |>
+  select(kelvin, ra, familien, mitte, se, unten, oben)
+```
+
+```{r}
+#| label: tbl-varianten
+#| tbl-cap: "Mediane relativ zu 4.000 K. Der Standardfehler (SE) in Prozentpunkten ist die Standardabweichung der simulierten Mediane. Die letzten Spalten begrenzen die mittleren 95 % der Ziehungen."
+unsicherheit |> mutate(se = 100 * se) |>
+  tabelle("varianten") |>
+  cols_label(kelvin = "K", ra = "Klasse", familien = "Familien",
+             mitte = "Median", se = "SE",
+             unten = "2,5. Perz.", oben = "97,5. Perz.") |>
+  fmt_percent(c(mitte, unten, oben), decimals = 1) |>
+  fmt_number(se, decimals = 2)
+```
+
+Bei 2.700 K beträgt der Standardfehler des Medians der Klasse 90 rund `r zahl(100 * unsicherheit$se[1], 2)` Prozentpunkte. Bei 3.000 K ist er mit `r zahl(100 * unsicherheit$se[unsicherheit$kelvin == 3000 & unsicherheit$ra == 90], 2)` Prozentpunkten deutlich kleiner. Die Spannen beschreiben die Empfindlichkeit gegenüber der Auswahl der erfassten Familien. Abhängigkeiten zwischen Familien derselben Marke und Unterschiede in der Ausstattung bleiben bestehen.
+
+### Vergleich der Farbwiedergabe
+
+Hier bilden wir für dieselbe Marke, Familie, Bauform, Wattgruppe und Farbtemperatur den Quotienten der **Gruppenmittelwerte** für Klasse 90 und Klasse 80. Auch hier bildet jedes Paar von Gruppen einen Vergleich, selbst wenn es mehrere Artikel umfasst.
+
+```{r}
+#| label: ra-vergleich
+ra_paare <- gruppen |>
+  filter(ra == 90) |>
+  inner_join(filter(gruppen, ra == 80),
+             by = join_by(marke, familie, typ, w, kelvin),
+             suffix = c("_90", "_80"), relationship = "one-to-one") |>
+  mutate(quotient = mittel_90 / mittel_80)
+ra_lage <- lage(ra_paare$quotient)
+ra_paare |> summarise(Vergleiche = n(), Familien = n_distinct(marke, familie),
+                       Median_Prozent = round(100 * median(quotient), 1))
+```
+
+Die Klasse 90 erreicht hier im Median `r zahl(100 * ra_lage$mitte)` % der Klasse 80. Der Nenner ist jeweils der Mittelwert der Klasse 80.
+
+### Tunable White {#tw}
+
+Für jede Kombination aus Marke, Familie und Typ dient der Median der festen 4.000-K-Varianten als Nenner. Fehlen diese, gilt der Median aller festen Einstellungen der Gruppe. Die Ra-Klasse und die Leistung können zwischen den Varianten abweichen.
+
+```{r}
+#| label: tunable-white
+tw_basis <- fest |>
+  summarise(hat4 = any(kelvin == 4000),
+            basis = if (hat4) median(eta[kelvin == 4000]) else median(eta),
+            .by = c(marke, familie, typ))
+tw_paare <- daten |> filter(tw) |>
+  inner_join(tw_basis, by = join_by(marke, familie, typ),
+             relationship = "many-to-one") |>
+  mutate(quotient = eta / basis)
+tw_lage <- lage(tw_paare$quotient)
+tw_paare |> summarise(Vergleiche = n(), Familien = n_distinct(id),
+                       mit_4000_K = sum(hat4), ohne_4000_K = sum(!hat4),
+                       Median_Prozent = round(100 * median(quotient), 1))
+```
+
+Von `r sum(daten$tw)` Tunable-White-Zeilen haben `r nrow(tw_paare)` eine passende Gruppe. Die mittlere Hälfte ihrer Quotienten reicht von `r zahl(100 * tw_lage$q1)` bis `r zahl(100 * tw_lage$q3)` %. Der Median von `r zahl(100 * tw_lage$mitte)` % kann neben der Verstellbarkeit auch Unterschiede in Ausstattung und Leistung widerspiegeln.
+
+```{r}
+#| label: abgleich-vergleiche
+#| code-fold: true
+#| code-summary: "Einzelwerte nach Gruppenschlüssel mit allen drei Excel-Blättern abgleichen"
+abgleich <- function(blatt, berechnung, schluessel) {
+  mappe <- read_excel(datei, blatt, .name_repair = "minimal")
+  mappe <- mappe[, seq_len(length(schluessel) + 1)]
+  names(mappe) <- c(schluessel, "prozent")
+  ordnen <- function(d) {
+    d |> select(all_of(schluessel), prozent) |>
+      arrange(across(all_of(schluessel)), prozent)
+  }
+  a <- mappe |> filter(!is.na(familie)) |> ordnen()
+  b <- berechnung |> mutate(prozent = 100 * quotient) |> ordnen()
+  stopifnot(identical(a[schluessel], b[schluessel]),
+            all(abs(a$prozent - b$prozent) <= 0.050001))
+  nrow(a)
+}
+kennung <- c("marke", "familie", "typ")
+stopifnot(
+  abgleich("Farbtemperatur", cct, c(kennung, "ra", "w", "kelvin")) == 575,
+  abgleich("Ra-Vergleich", ra_paare, c(kennung, "kelvin")) == 70,
+  abgleich("Tunable White", tw_paare, c(kennung, "ra", "kelvin")) == 91
+)
+```
+
+Die berechneten Einzelwerte stimmen mit den drei Vergleichsblättern bis auf deren Rundung auf eine Nachkommastelle in Prozent überein. Bei nicht eindeutigen Schlüsseln prüfen wir die sortierten Werte innerhalb der Gruppe. Für die Ergebnisdarstellung runden wir erst nach der Medianbildung.
+
+## Leuchtentyp, Ra-Klasse und Farbtemperatur erklären die Hälfte der Streuung {#modelle}
+
+Die Modelle verwenden die absolute Lichtausbeute. Die sieben Lichtdecken bleiben wegen der kleinen Gruppen außerhalb der Modelle. Wir behandeln die Farbtemperatur als Faktor mit je einer Stufe pro beobachteter Temperatur. So kann das Modell auch einen nichtlinearen Verlauf abbilden. Bei 4.500 K gibt es nur eine Zeile. Für diese Stufe kann das Modell den Einzelwert exakt wiedergeben.
+
+```{r}
+#| label: modellreihe
+modellbasis <- fest |> filter(typ != "Lichtdecke") |>
+  mutate(typ = factor(typ), ra = factor(ra), temperatur = factor(kelvin),
+         id = droplevels(id))
+m1 <- lm(eta ~ typ, modellbasis)
+m2 <- update(m1, . ~ . + ra)
+m3 <- update(m2, . ~ . + temperatur)
+m4 <- update(m3, . ~ . + gruppe)
+m5 <- update(m3, . ~ . + marke)
+modelle <- list(m1, m2, m3, m4, m5)
+r2 <- function(fit) summary(fit)$r.squared
+anpassung <- tibble(
+  Modell = c("1   Typ", "2   Typ und Ra-Klasse", "3   Zusätzlich Farbtemperatur",
+             "4   Modell 3 und Herstellergruppe", "5   Modell 3 und Marke"),
+  R2 = vapply(modelle, r2, numeric(1)),
+  rest = vapply(modelle, sigma, numeric(1))
+)
+```
+
+```{r}
+#| label: tbl-modelle
+#| tbl-cap: "Anteil der erklärten Streuung und Reststandardabweichung bei 1.679 Varianten. Die Modelle 4 und 5 erweitern jeweils Modell 3."
+anpassung |> tabelle("modellreihe") |>
+  cols_label(R2 = "R²", rest = "Rest-SD in lm/W") |>
+  fmt_percent(R2, decimals = 2) |> fmt_number(rest, decimals = 2)
+```
+
+Der Leuchtentyp allein erfasst `r zahl(100 * r2(m1))` % der Streuung. Die folgenden beiden Merkmale erhöhen R² zusammen um `r zahl(100 * (r2(m3) - r2(m1)))` Prozentpunkte. Der Schätzwert für Klasse 90 gegenüber 80 beträgt im zweiten Modell `r zahl(coef(m2)["ra90"])` lm/W und im dritten `r zahl(coef(m3)["ra90"])` lm/W. Ein Teil des Unterschieds hängt damit zusammen, welche Farbtemperaturen die beiden Klassen umfassen.
+
+### Der Leuchtentyp leistet den größten Beitrag {#welchen-anteil-hat-jedes-merkmal}
+
+Die vorherige Reihenfolge schreibt dem zuerst aufgenommenen Merkmal auch gemeinsam erklärte Streuung zu. Die Shapley-Zerlegung mittelt deshalb den Zuwachs an R² über alle sechs möglichen Reihenfolgen der drei Merkmale [@shapley1953; @israeli2007]. Bei jeder Reihenfolge beginnen wir mit einem reinen Mittelwertmodell mit R² = 0.
+
+```{r}
+#| label: shapley
+merkmale <- c("typ", "ra", "temperatur")
+folgen <- expand_grid(a = merkmale, b = merkmale, c = merkmale) |>
+  filter(a != b, a != c, b != c)
+zuwachs <- function(folge) {
+  werte <- vapply(1:3, function(j) {
+    formel <- reformulate(folge[seq_len(j)], response = "eta")
+    r2(lm(formel, modellbasis))
+  }, numeric(1))
+  setNames(diff(c(0, werte)), folge)[merkmale]
+}
+beitraege <- apply(as.matrix(folgen), 1, zuwachs)
+shapley <- rowMeans(beitraege)
+stopifnot(ncol(beitraege) == 6, all(abs(colSums(beitraege) - r2(m3)) < 1e-10))
+round(100 * shapley, 2)
+```
+
+Bezogen auf die gesamte Streuung entfallen so `r zahl(100 * shapley["typ"], 2)` Prozentpunkte auf den Typ, `r zahl(100 * shapley["ra"], 2)` auf die Ra-Klasse und `r zahl(100 * shapley["temperatur"], 2)` auf die Farbtemperatur. Zusammen ergeben sie die `r zahl(100 * r2(m3), 2)` % aus Modell 3. Diese Aufteilung beschreibt das Modell in der Stichprobe. Sie misst keine kausalen Wirkungen.
+
+### Abhängigkeit innerhalb von Marken und Familien {#familien}
+
+Wir zählen für jede Marke die Varianten und die zugehörigen Familien im Modell.
+
+```{r}
+#| label: markenumfang
+umfang <- modellbasis |>
+  summarise(varianten = n(), familien = n_distinct(id), .by = marke)
+umfang |> summarise(wenigste = min(varianten), meiste = max(varianten),
+                     nur_eine_familie = sum(familien == 1))
+```
+
+Pro Marke gehen zwischen `r min(umfang$varianten)` und `r max(umfang$varianten)` Varianten in die Modelle ein. Bei `r sum(umfang$familien == 1)` Marken ist nur eine Produktfamilie vertreten. Dann lassen sich Merkmale dieser Familie nur schwer von Besonderheiten der Marke trennen. Unterschiede zwischen den erfassten Sortimenten erlauben daher keine verlässliche Rangfolge der Hersteller.
+
+Varianten einer Familie verwenden häufig dieselbe Optik. Wir schätzen mit *lme4* [@pkglme4] ein gemischtes Modell mit zufälligen Achsenabschnitten für die Marken und für die Familien innerhalb der Marken. Die festen Merkmale bleiben wie in Modell 3. Für die Varianzschätzung verwenden wir die eingeschränkte Maximum-Likelihood-Methode (REML). Zwei Vergleichsmodelle enthalten jeweils nur einen der beiden zufälligen Effekte.
+
+```{r}
+#| label: varianz
+gemeinsam <- lmer(eta ~ typ + ra + temperatur + (1 | marke) + (1 | id),
+                   data = modellbasis, REML = TRUE)
+nur_familie <- update(gemeinsam, . ~ . - (1 | marke))
+nur_marke <- update(gemeinsam, . ~ . - (1 | id))
+komponenten <- function(fit) {
+  as.data.frame(VarCorr(fit)) |>
+    transmute(Ebene = case_when(grp == "id" ~ "Familie",
+                                grp == "marke" ~ "Marke", TRUE ~ "Rest"),
+              sd = sdcor, anteil = vcov / sum(vcov))
+}
+varianz <- bind_rows(Gemeinsam = komponenten(gemeinsam),
+                     Familienmodell = komponenten(nur_familie),
+                     Markenmodell = komponenten(nur_marke), .id = "Modell")
+```
+
+```{r}
+#| label: tbl-varianz
+#| tbl-cap: "Aufteilung der verbleibenden Varianz innerhalb jedes gemischten Modells. Die Standardabweichung (SD) ist die Wurzel der jeweiligen Varianzkomponente."
+varianz |> tabelle("varianz") |>
+  cols_label(sd = "SD in lm/W", anteil = "Anteil im Modell") |>
+  fmt_number(sd, decimals = 1) |> fmt_percent(anteil, decimals = 1)
+```
+
+Die beiden Einzelmodelle enthalten jeweils nur eine Gruppierung. Ihre Anteile überschneiden sich und dürfen daher nicht addiert werden. Im gemeinsamen Modell entfällt der größte Anteil auf Familien innerhalb der Marken. Die Reststreuung umfasst unter anderem weitere Unterschiede der Varianten und mögliche Ungenauigkeiten in den Produktdaten.
+
+### Die Herstellergruppe erklärt wenig zusätzliche Streuung {#liefert-die-herstellergruppe-weitere-information}
+
+Wir vergleichen Modelle mit derselben Zufallsstruktur. Für Tests verschiedener fester Terme schätzen wir mit Maximum Likelihood (ML) neu. Die Gruppe ist eine Eigenschaft der Marke. Modell 5 mit einzelnen Markenindikatoren enthält diese Zuordnung bereits. Deshalb prüfen wir die Herstellergruppe als Ergänzung zu Modell 3 und zum gemischten Modell ohne Markenindikatoren.
+
+```{r}
+#| label: modelltests
+ml <- update(gemeinsam, REML = FALSE)
+test_ml <- function(klein, gross) {
+  anova(klein, gross, refit = FALSE)[["Pr(>Chisq)"]][2]
+}
+p_typ <- test_ml(update(ml, . ~ . - typ), ml)
+p_gruppe <- test_ml(ml, update(ml, . ~ . + gruppe))
+p_inter <- test_ml(ml, update(ml, . ~ . + typ:ra))
+p_ols <- anova(m3, m4)[["Pr(>F)"]][2]
+signif(c(Typ = p_typ, Gruppe = p_gruppe, Typ_mal_Ra = p_inter,
+         Gruppe_einfach = p_ols), 3)
+```
+
+Der Typ verbessert die Modellanpassung deutlich (p < 0,001). Für die drei Herstellergruppen ist der zusätzliche Erklärungsbeitrag klein. Der Test ergibt p = `r zahl(p_ols, 3)` im einfachen und p = `r zahl(p_gruppe, 3)` im gemischten Modell. Daraus lässt sich keine Gleichwertigkeit der Gruppen ableiten. Die Schätzung beruht auf einer gezielten Auswahl von 40 Marken, davon nur sechs Projektmarken.
+
+## Statistische Vergleiche der Leuchtentypen {#anova}
+
+Wir vergleichen die mittlere Lichtausbeute der Leuchtentypen mit einer einfaktoriellen Varianzanalyse (ANOVA) [@gelman2005]. In jeder Ra-Klasse berücksichtigen wir Typen mit mindestens zehn Varianten. Die [ANOVA-Arbeitsmappe](daten/ANOVA_Leuchtentypen.xlsx) enthält die zugehörigen Daten.
+
+Die Welch-ANOVA berücksichtigt unterschiedliche Varianzen der Gruppen [@welch1951]. Mit der medianzentrierten Variante des Levene-Tests vergleichen wir die absoluten Abstände zum jeweiligen Gruppenmedian [@brown1974].
+
+```{r}
+#| label: globaltests
+getrennt <- modellbasis |> add_count(ra, typ) |> filter(n >= 10)
+globaltest <- function(d) {
+  d <- droplevels(d)
+  m <- lm(eta ~ typ, data = d)
+  abstand <- abs(d$eta - ave(d$eta, d$typ, FUN = median))
+  welch <- oneway.test(eta ~ typ, data = d)
+  tibble(n = nrow(d), F = unname(anova(m)$`F value`[1]), R2 = r2(m),
+         Levene = anova(lm(abstand ~ typ, data = d))[["Pr(>F)"]][1],
+         Welch = unname(welch$statistic), p = welch$p.value)
+}
+global <- getrennt |> reframe(globaltest(pick(everything())), .by = ra)
+```
+
+```{r}
+#| label: tbl-anova
+#| tbl-cap: "Einfaktorielle Tests je Klasse. Die F-Statistik und R² stammen aus dem klassischen Modell. Die letzte Spalte gehört zum Welch-Test."
+global |> arrange(ra) |> tabelle("global") |>
+  cols_label(ra = "Klasse", R2 = "R²", Levene = "p Levene", Welch = "F Welch",
+             p = "p Welch") |>
+  fmt_number(c(F, Welch), decimals = 2) |> fmt_percent(R2, decimals = 1) |>
+  fmt_number(Levene, decimals = 4) |> fmt_scientific(p, decimals = 2)
+```
+
+Die Welch-ANOVA zeigt in beiden Ra-Klassen Unterschiede der Mittelwerte zwischen den Leuchtentypen. Der medianzentrierte Levene-Test weist in Klasse 90 auf unterschiedliche Streuungen hin. In Klasse 80 erreicht dieser Test das 5-%-Niveau nicht. Beide Verfahren behandeln die Varianten als unabhängig.
+
+Um den Einfluss häufig vertretener Familien zu verringern, bilden wir für jede Kombination aus Familie, Typ und Ra-Klasse einen Median. Eine Familie kann dabei mehrere Mediane beitragen. Wir vergleichen in beiden Datensätzen das additive Modell mit einem Modell, in dem der Abstand zwischen den Ra-Klassen vom Typ abhängt.
+
+```{r}
+#| label: interaktion
+zellen <- modellbasis |>
+  summarise(eta = median(eta), .by = c(id, typ, ra))
+interaktion <- function(d) {
+  anova(lm(eta ~ typ + ra, d), lm(eta ~ typ * ra, d))[["Pr(>F)"]][2]
+}
+p_var <- interaktion(modellbasis)
+p_zelle <- interaktion(zellen)
+c(Familien = n_distinct(zellen$id), Mediane = nrow(zellen),
+  p_Varianten = p_var, p_Mediane = p_zelle, p_gemischt = p_inter)
+```
+
+Die `r nrow(zellen)` Mediane stammen aus `r n_distinct(zellen$id)` Familien. Für die Wechselwirkung ergeben sich p = `r zahl(p_var, 3)` je Variante, p = `r zahl(p_zelle, 3)` mit den Medianen und p = `r zahl(p_inter, 3)` im gemischten Modell mit Farbtemperatur. Die Auswertungen gewichten die Beobachtungen unterschiedlich. Ein fester Abschlag je Typ wäre daraus schwer zu begründen.
+
+### Paarvergleiche und Mehrfachtests
+
+Für alle Typenpaare berechnen wir im additiven Modell die Differenz der geschätzten Mittelwerte bei gleicher Ra-Klasse. Die Differenz ist unter dieser Annahme in beiden Klassen gleich. Die Holm-Korrektur bezieht sich jeweils auf die 36 Paarvergleiche eines Modells [@holm1979].
+
+```{r}
+#| label: holm
+holm <- function(d) {
+  fit <- lm(eta ~ typ + ra, d)
+  basis <- data.frame(typ = levels(d$typ), ra = factor("80", levels = levels(d$ra)))
+  X <- model.matrix(~ typ + ra, basis)
+  ij <- combn(seq_len(nrow(X)), 2)
+  L <- X[ij[1, ], ] - X[ij[2, ], ]
+  differenz <- drop(L %*% coef(fit))
+  se <- sqrt(diag(L %*% vcov(fit) %*% t(L)))
+  p <- 2 * pt(-abs(differenz / se), df.residual(fit))
+  tibble(A = basis$typ[ij[1, ]], B = basis$typ[ij[2, ]],
+         differenz, p = p.adjust(p, method = "holm"))
+}
+paare <- inner_join(holm(modellbasis), holm(zellen), by = join_by(A, B),
+                     suffix = c("_var", "_fam"), relationship = "one-to-one")
+paare |> summarise(geprueft = n(), beide = sum(p_var < .05 & p_fam < .05))
+```
+
+Bei 24 von 36 Paaren liegen beide korrigierten p-Werte unter 0,05. Diese beiden Rechnungen beruhen auf denselben Daten. Sie sind eine Prüfung der Gewichtung und keine unabhängige Bestätigung oder allgemeine Rangfolge.
+
+```{r}
+#| label: tbl-paare
+#| tbl-cap: "Beispiele für adjustierte Mittelwertdifferenzen A minus B in lm/W. Die vollständige Tabelle steht als CSV bereit."
+paare |> filter(A == "Downlight") |> tabelle("kontraste") |>
+  cols_label(differenz_var = "Varianten", p_var = "p", differenz_fam = "Mediane",
+             p_fam = "p") |>
+  fmt_number(c(differenz_var, differenz_fam), decimals = 1) |>
+  fmt_scientific(c(p_var, p_fam), decimals = 2)
+```
+
+[Alle 36 Vergleiche als CSV](ergebnisse/typvergleiche.csv) · [Prüfskript zur ANOVA-Arbeitsmappe](pruefung/anova.R)
+
+### Paarvergleiche auf Varianten- und Familienebene
+
+In Ra-Klasse 90 stammen die zwölf Hallenleuchten aus zwei Familien. Wir berücksichtigen sie im Variantenvergleich. Auf Familienebene kennzeichnen wir die sieben betroffenen Paarvergleiche als „nicht geprüft“.
+
+Für die Vergleiche auf beiden Ebenen verwenden wir den Games-Howell-Test. Er berücksichtigt unterschiedliche Gruppengrößen und Varianzen [@games1976]. Wir zählen die Paare, bei denen der p-Wert auf beiden Ebenen unter 0,05 liegt. Für die Buchstaben in [Abbildung 1 des Berichts](index.qmd#fig-typen) berechnen wir auf Variantenebene zusätzlich den Tukey-Test mit Anpassung für unterschiedliche Gruppengrößen [@tukey1949; @kramer1956].
+
+```{r}
+#| label: klassenpaare
+nach_klasse <- function(klasse) {
+  d <- getrennt |> filter(ra == klasse) |> droplevels()
+  f <- zellen |> filter(ra == klasse, typ %in% d$typ) |>
+    filter(!(ra == "90" & typ == "Halle"))
+  namen <- levels(d$typ)
+  paar <- combn(namen, 2)
+  A <- paar[1, ]
+  B <- paar[2, ]
+  tukey <- TukeyHSD(aov(eta ~ typ, d))$typ
+  gh <- function(x) {
+    werte <- split(x$eta, x$typ, drop = TRUE)
+    n <- lengths(werte)
+    v <- vapply(werte, var, numeric(1)) / n
+    m <- vapply(werte, mean, numeric(1))
+    q <- abs(m[A] - m[B]) / sqrt((v[A] + v[B]) / 2)
+    df <- (v[A] + v[B])^2 / (v[A]^2 / (n[A] - 1) + v[B]^2 / (n[B] - 1))
+    ptukey(q, length(werte), df, lower.tail = FALSE)
+  }
+  tibble(ra = klasse, A, B,
+         p_tukey = tukey[paste(B, A, sep = "-"), "p adj"],
+         p_gh_var = gh(d), p_gh_fam = gh(f),
+         beide_gh = case_when(is.na(p_gh_fam) ~ "nicht geprüft",
+                              p_gh_var < .05 & p_gh_fam < .05 ~ "ja",
+                              TRUE ~ "nein"))
+}
+getrennte_paare <- bind_rows(nach_klasse("80"), nach_klasse("90"))
+getrennte_paare |> count(ra, beide_gh)
+```
+
+In Klasse 80 liegen bei 17 der 36 Paare beide Games-Howell-p-Werte unter 0,05. In Klasse 90 trifft das bei 21 beidseitig prüfbaren Paaren nur für **Downlight und Einbauleuchte** zu. Die Anzahl der auffälligen Vergleiche hängt auch von der Gruppengröße ab.
+
+[Alle 64 nach Ra-Klasse getrennten Vergleiche als CSV](ergebnisse/typvergleiche_je_klasse.csv) · Das [Prüfskript](pruefung/anova.R) vergleicht die Tests nach Tukey und Games-Howell sowie den rangbasierten Kruskal-Wallis-Test [@kruskal1952] mit den Tabellen der ANOVA-Arbeitsmappe. Sehr kleine p-Werte können durch Rundung als null erscheinen.
+
+Alle Tests sind explorativ. Tukey, Games-Howell und Holm berücksichtigen Mehrfachvergleiche jeweils innerhalb ihrer Vergleichsreihe. Für die weiteren Tests und Modellvarianten gibt es keine gemeinsame Korrektur. Das gemischte Modell bildet die Abhängigkeiten besser ab, setzt jedoch unter anderem eine gemeinsame Restvarianz voraus. Angesichts der ungleichen Streuungen und der kleinen Gruppen sind besonders grenznahe p-Werte vorsichtig zu lesen.
+
+## Anwendung auf Referenzwerte der Lichtplanung {#referenz}
+
+In der Lichtplanung lässt sich die elektrische Leistung mit einer einzigen Lichtausbeute je Farbtemperatur schätzen. Wir vergleichen die hierfür angesetzten Referenzwerte mit der Stichprobe.
+
+Die acht Referenzwerte stammen aus den Planungsbeispielen des für 2027 angekündigten Buchs [*Licht richtig planen*](index.qmd#buch) [@lang2027]. Sie beruhen auf einer Recherche der Buchautoren von 2024. Wir ordnen jeder festen Einstellung den Referenzwert derselben Farbtemperatur zu. Zwischenwerte werden nicht interpoliert.
+
+```{r}
+#| label: referenzen
+referenz <- tibble(
+  kelvin = c(2200, 2700, 3000, 3500, 4000, 5000, 5700, 6500),
+  ref    = c( 117,  122,  126,  131,  136,  136,  136,  131)
+)
+ref4 <- referenz$ref[referenz$kelvin == 4000]
+vergleich <- fest |>
+  inner_join(referenz, by = "kelvin", relationship = "many-to-one") |>
+  mutate(rel = eta / ref)
+fest |> anti_join(referenz, by = "kelvin") |> select(zeile, marke, familie, kelvin)
+```
+
+Für `r zahl(nrow(vergleich), 0)` der `r zahl(nrow(fest), 0)` festen Einstellungen gibt es einen Referenzwert bei derselben Farbtemperatur. Die Hallenleuchte bei 4.500 K bleibt in den absoluten Typvergleichen enthalten. Für die Referenz bei 2.200 K fehlt jede Beobachtung.
+
+```{r}
+#| label: verhaeltnisse
+gesamt <- vergleich |>
+  summarise(n = n(), erreicht = sum(rel >= 1), anteil = mean(rel >= 1))
+klassen <- vergleich |>
+  summarise(n = n(), erreicht = sum(rel >= 1), anteil = mean(rel >= 1),
+            relation = median(rel), leistung = median(1 / rel), .by = ra) |>
+  arrange(ra)
+```
+
+```{r}
+#| label: tbl-klassen
+#| tbl-cap: "Vergleich mit der jeweiligen Referenz. Die letzte Spalte setzt bei identischem Lichtstrom die rechnerische Leistung ins Verhältnis zur Referenzleistung."
+klassen |> tabelle("klassen") |>
+  cols_label(ra = "Ra-Klasse", erreicht = "≥ Referenz", anteil = "Anteil",
+             relation = "Median Lichtausbeute", leistung = "Median Leistung") |>
+  fmt_percent(c(anteil, relation, leistung), decimals = 1)
+```
+
+`r gesamt$erreicht` Varianten erreichen oder überschreiten die Referenz. Diese Häufigkeit beantwortet eine andere Frage als der Median der Quotienten. Die Leistung ist bei gleichem Lichtstrom umgekehrt proportional zur Lichtausbeute. Deshalb bilden wir den Kehrwert für jede Zeile vor der Zusammenfassung.
+
+### Vergleich nach Farbtemperatur und Ra-Klasse
+
+```{r}
+#| label: temperatur
+temperatur <- vergleich |>
+  summarise(lage(eta), familien = n_distinct(id),
+            erreicht = sum(rel >= 1), anteil = mean(rel >= 1), .by = kelvin)
+niveau <- referenz |> left_join(temperatur, by = "kelvin") |>
+  mutate(n = coalesce(n, 0L), familien = coalesce(familien, 0L))
+nach_ra <- vergleich |>
+  summarise(lage(eta), anteil = mean(rel >= 1), .by = c(kelvin, ra)) |>
+  arrange(kelvin, ra)
+```
+
+```{r}
+#| label: tbl-kelvin
+#| tbl-cap: "Lichtausbeute in lm/W nach Farbtemperatur und Ra-Klasse. Bei n = 1 beschreiben die drei Kennwerte denselben Einzelwert."
+nach_ra |> tabelle("kelvin") |>
+  cols_label(kelvin = "K", ra = "Ra-Klasse", q1 = "Q1", mitte = "Median",
+             q3 = "Q3", anteil = "≥ Referenz") |>
+  fmt_number(c(q1, mitte, q3), decimals = 1) |>
+  fmt_percent(anteil, decimals = 1)
+```
+
+Bei 2.700 K ist nur eine Variante der Klasse 80 vertreten. Bei 4.000 K umfassen beide Klassen mehrere hundert Varianten. Für diese Farbtemperatur stellen wir den Vergleich mit 136 lm/W auf zwei Arten an, für alle Varianten und für die Familienmediane.
+
+Der Wilcoxon-Vorzeichen-Rang-Test [@wilcoxon1945] berücksichtigt die Vorzeichen der Abweichungen und die Ränge ihrer Beträge. Die Interpretation als Test der Lage setzt symmetrisch verteilte Abweichungen voraus. Der Vorzeichentest [@dixon1946] vergleicht die Anzahlen oberhalb und unterhalb der Referenz und lässt Gleichstände weg.
+
+```{r}
+#| label: lagepruefung
+pruefe_lage <- function(x) {
+  d <- x - ref4
+  tibble(darunter = sum(d < 0), gleich = sum(d == 0), darueber = sum(d > 0),
+         vorzeichen = binom.test(sum(d > 0), sum(d != 0))$p.value,
+         rang = wilcox.test(d, exact = FALSE, correct = TRUE)$p.value)
+}
+tests4 <- bind_rows(Varianten = pruefe_lage(k4$eta),
+                    Familien = pruefe_lage(familien4$eta), .id = "Einheit")
+```
+
+```{r}
+#| label: tbl-lage
+#| tbl-cap: "Explorative zweiseitige Tests bei 4.000 K. Beide Verfahren behandeln die jeweilige Einheit rechnerisch als unabhängig."
+tests4 |> tabelle("lage") |>
+  cols_label(darueber = "darüber", vorzeichen = "p Vorzeichen", rang = "p Wilcoxon") |>
+  fmt_number(c(vorzeichen, rang), decimals = 3)
+```
+
+Der Wilcoxon-Test ergibt bei gleicher Gewichtung der Varianten p = `r zahl(tests4$rang[1], 3)` und bei gleicher Gewichtung der Familien p = `r zahl(tests4$rang[2], 3)`. Die Gewichtung verändert somit die Testentscheidung auf dem 5-%-Niveau. Für die Planung sind der Abstand zur Referenz und die Streuung der Einzelwerte entscheidend.
+
+### Verlauf der Lichtausbeute relativ zu 4.000 K {#kurvenvergleich}
+
+Im Abschnitt zu den [Varianten innerhalb einer Familie](#vergleiche) haben wir für jede Gruppe die Ausführung mit 4.000 K als Ausgangspunkt genommen. Für die Referenz teilen wir nun alle Werte durch den Referenzwert bei 4.000 K. Auf beiden Seiten beträgt der Ausgangswert damit 100 %. Differenzen zwischen diesen Anteilen geben wir in Prozentpunkten an.
+
+```{r}
+#| label: referenzkurve
+kurve <- verlauf |>
+  left_join(referenz, by = "kelvin", relationship = "many-to-one") |>
+  mutate(soll = ref / ref4, differenz = 100 * (mitte - soll))
+```
+
+```{r}
+#| label: tbl-referenzkurve
+#| tbl-cap: "Relative Lichtausbeute bezogen auf 4.000 K. Die letzte Spalte zeigt den Abstand des Medians zur relativen Referenz in Prozentpunkten."
+kurve |> select(kelvin, ra, n, familien, soll, mitte, differenz) |>
+  tabelle("referenzkurve") |>
+  cols_label(kelvin = "K", ra = "Klasse", familien = "Familien",
+             soll = "Referenz", mitte = "Median", differenz = "Abstand") |>
+  fmt_percent(c(soll, mitte), decimals = 1) |>
+  fmt_number(differenz, decimals = 1) |>
+  sub_missing(missing_text = "–")
+```
+
+Der größte absolute Abstand zwischen einem Gruppenmedian und der Kurve beträgt `r zahl(max(abs(kurve$differenz), na.rm = TRUE), 2)` Prozentpunkte. Er tritt bei fünf Vergleichen in Klasse 90 bei 5.000 K auf. Um zu zeigen, wie stark einzelne Werte abweichen, zählen wir zusätzlich alle Abstände von mehr als zehn Prozentpunkten in beide Richtungen.
+
+```{r}
+#| label: einzelabstaende
+abstaende <- cct |>
+  inner_join(referenz, by = "kelvin", relationship = "many-to-one") |>
+  mutate(abstand = 100 * (quotient - ref / ref4)) |>
+  summarise(n = n(), mehr_als_zehn = sum(abs(abstand) > 10),
+            minimum = min(abstand), maximum = max(abstand))
+abstaende
+```
+
+Von `r abstaende$n` Einzelvergleichen liegen `r abstaende$mehr_als_zehn` mehr als zehn Prozentpunkte von der relativen Referenz entfernt. Die Abstände reichen von `r zahl(abstaende$minimum)` bis +`r zahl(abstaende$maximum)` Prozentpunkten. Die Zeile bei 4.500 K hat einen passenden Produktvergleich, aber keinen Punkt auf der Referenzkurve.
+
+### Bezug der Leuchtentypen auf die Referenz {#typvergleich}
+
+Jede feste Variante mit passender Farbtemperatur geht mit dem Quotienten aus ihrer Lichtausbeute und dem zugehörigen Referenzwert ein. Für die Reihenfolge der Typen nutzen wir den Median der Quotienten beider Ra-Klassen zusammen.
+
+```{r}
+#| label: typquotienten
+relativ <- vergleich |>
+  summarise(lage(rel), anteil = mean(rel >= 1), .by = c(typ, ra))
+typen <- vergleich |>
+  summarise(lage(rel), anteil = mean(rel >= 1), .by = typ) |>
+  arrange(desc(mitte))
+relativ <- relativ |> arrange(ra, match(typ, typen$typ))
+```
+
+```{r}
+#| label: tbl-relativ
+#| tbl-cap: "Lichtausbeute als Anteil der Referenz. Die letzte Spalte zählt, wie häufig die Referenz mindestens erreicht wird."
+relativ |> mutate(ra = paste("Ra-Klasse", ra)) |>
+  gt(groupname_col = "ra", rowname_col = "typ", id = "relativ", locale = "de") |>
+  tab_stubhead(label = "Typ") |>
+  cols_label(q1 = "Q1", mitte = "Median", q3 = "Q3", anteil = "≥ Referenz") |>
+  fmt_percent(c(q1, mitte, q3, anteil), decimals = 1) |>
+  tab_options(table.width = pct(100), table.font.size = px(15))
+```
+
+## Grafiken und Signifikanzbuchstaben {#grafiken}
+
+In den Abbildungen 1, 2 und 4 des Berichts reicht die Box vom ersten bis zum dritten Quartil. Der Strich darin ist der Median. Die Antennen enden beim äußersten beobachteten Wert innerhalb des 1,5-fachen Interquartilsabstands unter bzw. über der Box. Weiter entfernte Beobachtungen erscheinen einzeln und zählen in der Rechnung mit. Bei weniger als sechs Varianten zeigen wir alle Einzelwerte. Identische Werte können einander verdecken.
+
+```{r}
+#| label: boxen
+boxwerte <- function(x) {
+  grenze <- quantile(x, c(.25, .75)) + c(-1.5, 1.5) * IQR(x)
+  innen <- x >= grenze[1] & x <= grenze[2]
+  tibble(lage(x), unten = min(x[innen]), oben = max(x[innen]),
+         punkte = list(if (length(x) < 6) x else x[!innen]),
+         maximum = max(x))
+}
+box_temperatur <- vergleich |> summarise(boxwerte(eta), .by = c(kelvin, ra))
+box_typ <- fest |> summarise(boxwerte(eta), .by = c(typ, ra))
+box_relativ <- vergleich |> summarise(boxwerte(rel), .by = c(typ, ra))
+folge_typ <- box_typ |> filter(ra == 80) |> arrange(desc(mitte)) |> pull(typ)
+folge_relativ <- typen$typ
+box_typ |> filter(typ == "Lichtband") |> select(-punkte, -maximum)
+```
+
+Die Lichtbänder der Klasse 80 sind als Box dargestellt, die vier Varianten der Klasse 90 als Einzelpunkte. Wir prüfen für jedes Typenpaar in Abbildung 1, ob die gemeinsamen bzw. getrennten Buchstaben mit den Tukey-Tests **auf Variantenebene** übereinstimmen.
+
+```{r}
+#| label: gruppenbuchstaben
+blatt <- read_excel("daten/ANOVA_Leuchtentypen.xlsx", sheet = "Übersicht",
+                    range = "A16:K24", col_names = LETTERS[1:11], col_types = "text")
+codes <- bind_rows(
+  transmute(blatt, typ = A, ra = 80, code = toupper(E)),
+  transmute(blatt, typ = A, ra = 90, code = J)
+)
+box_typ <- box_typ |> left_join(codes, by = join_by(typ, ra)) |>
+  mutate(code = if_else(n < 10, "–", code))
+for (klasse in c(80, 90)) {
+  teil <- getrennt |> filter(ra == klasse) |> droplevels()
+  tests <- getrennte_paare |> filter(ra == klasse)
+  p <- setNames(tests$p_tukey, paste(tests$B, tests$A, sep = "-"))
+  zeichen <- box_typ |> filter(ra == klasse, n >= 10)
+  stopifnot(!anyNA(zeichen$code), setequal(zeichen$typ, levels(teil$typ)))
+  buchstaben <- setNames(strsplit(zeichen$code, ""), zeichen$typ)
+  gemeinsamkeit <- vapply(strsplit(names(p), "-", fixed = TRUE), function(paar) {
+    length(intersect(buchstaben[[paar[1]]], buchstaben[[paar[2]]])) > 0
+  }, logical(1))
+  stopifnot(all(gemeinsamkeit == (p >= .05)))
+}
+box_typ |> filter(ra == 80) |> arrange(desc(mitte)) |> select(typ, n, code)
+```
+
+Beispielsweise teilen sich in Klasse 80 Stehleuchten (C) und direkt/indirekt strahlende Pendelleuchten (CD) den Buchstaben C. Der Tukey-Test zeigt für dieses Paar keinen statistisch auffälligen Mittelwertunterschied auf dem 5-%-Niveau. Lichtbänder (A) und Hallenleuchten (B) teilen keinen Buchstaben. Der Test betrifft Mittelwerte, die Boxplots zeigen Mediane. Bei ungleichen Varianzen und abhängigen Varianten sind die Buchstaben nur zusammen mit den obigen Gegenprüfungen zu lesen.
+
+## Einfluss einzelner Produktangaben auf die Mediane {#quellencheck}
+
+Wir vergleichen die Ergebnisse der gesamten Stichprobe mit zwei engeren Auswahlen. Die [Quellennachweise](#quellennachweise) benennen die elf ausgewählten Zeilen und die zugehörigen Produkte.
+
+Für die XT-A Plus T in Zeile 1576 nennt [GRAU](https://www.grau.art/products/xt-a-plus-t?variant=43277443006712&view=tech-spec) je Leuchtenkopf 14.500 lm und 98 W sowie für die Leuchte mit zwei Köpfen eine Lichtausbeute von 125 lm/W. In der Hauptanalyse gilt wie bei den übrigen Leuchten mit beiden Eingangsgrößen der Quotient aus Lichtstrom und Leistung.
+
+```{r}
+#| label: widerspruch
+gx <- vergleich |> filter(zeile == 1576)
+stopifnot(nrow(gx) == 1, grepl("GX94-2", gx$artikel))
+angabe <- 125
+gx |> transmute(lumen, watt, eta, Differenz_Prozent = 100 * (eta / angabe - 1))
+```
+
+Die `r zahl(gx$eta, 2)` lm/W aus Lichtstrom und Leistung liegen `r zahl(100 * (gx$eta / angabe - 1))` % über der gesonderten Angabe. Wir wiederholen die Auswertung einmal ohne diese Zeile und einmal ohne alle elf ausgewählten Zeilen. Zwei Tunable-White-Varianten und eine Variante ohne Referenzwert gehen bereits in der Hauptanalyse nur in die jeweils zugehörigen Auswertungen ein.
+
+```{r}
+#| label: sensitivitaet
+pruefzeilen <- c(470, 620:622, 742, 914, 1576, 1595, 1719, 1839, 1853)
+stopifnot(all(pruefzeilen %in% daten$zeile))
+auswahl <- function(ohne) {
+  vergleich |> filter(!zeile %in% ohne) |>
+    summarise(n = n(), bei3500 = median(eta[kelvin == 3500]),
+              bei4000 = median(eta[kelvin == 4000]), anteil = mean(rel >= 1))
+}
+sens <- bind_rows("Erfasste Auswahl" = auswahl(integer()),
+                  "Ohne Zeile 1576" = auswahl(1576),
+                  "Ohne elf Prüfzeilen" = auswahl(pruefzeilen),
+                  .id = "Auswahl")
+```
+
+```{r}
+#| label: tbl-sens
+#| tbl-cap: "Median in lm/W bei zwei Farbtemperaturen und Anteil aller Varianten mit erreichter Referenz über sämtliche zuordenbaren Farbtemperaturen."
+sens |> tabelle("sens") |>
+  cols_label(bei3500 = "3.500 K", bei4000 = "4.000 K", anteil = "≥ Referenz") |>
+  fmt_number(c(bei3500, bei4000), decimals = 1) |> fmt_percent(anteil, decimals = 2)
+```
+
+Ohne Zeile 1576 sinkt der Median bei 3.500 K von `r zahl(sens$bei3500[1])` auf `r zahl(sens$bei3500[2])` lm/W. Die Nähe des Medians bei 4.000 K zur Referenz bleibt in beiden Gegenrechnungen erhalten. Die elf Fälle sind gezielt ausgewählt. Dieser Vergleich ist keine Schätzung der Fehlerquote aller Datenblätter.
+
+### Quellenabgleich für die elf Prüfzeilen {#quellennachweise}
+
+{{< include pruefung/_quellen.md >}}
+
+
+## Reproduktion und Dateien {#reproduktion}
+
+`quarto render` erzeugt zuerst das Supplement und danach den Bericht als HTML, PDF und Word-Datei. Die Analyse übergibt die Tabellen und Grafikdaten als lokale Zwischendatei. Prüfsummen sichern den gemeinsamen Datenstand. `Rscript --vanilla pruefung/anova.R` prüft die Werte in der ANOVA-Arbeitsmappe.
+
+Für die Dokumente verwenden wir Quarto [@quarto] mit *knitr* und *rmarkdown* [@pkgknitr; @pkgrmarkdown]. Die Grafiken entstehen mit *grid* aus R [@rcore], *ragg* [@pkgragg] und *svglite* [@pkgsvglite]. Das Paket *yaml* [@pkgyaml] dient dem Abgleich der bibliografischen Angaben. Quarto setzt das PDF mit Typst aus denselben Texten, Tabellen und Vektorgrafiken. Für die Word-Ausgabe verwenden wir zusätzlich *xml2* und *zip* [@pkgxml2; @pkgzip].
+
+```{r}
+#| label: export
+#| code-fold: true
+#| code-summary: "CSV-Dateien und geprüfte Ergebnisse für die Startseite erzeugen"
+dir.create("_arbeit/ergebnisse", recursive = TRUE, showWarnings = FALSE)
+write.csv(paare, "_arbeit/ergebnisse/typvergleiche.csv", row.names = FALSE, fileEncoding = "UTF-8")
+write.csv(markt_k, "_arbeit/ergebnisse/markt_farbtemperatur.csv", row.names = FALSE, fileEncoding = "UTF-8")
+write.csv(absolut, "_arbeit/ergebnisse/markt_leuchtentypen.csv", row.names = FALSE, fileEncoding = "UTF-8")
+write.csv(getrennte_paare, "_arbeit/ergebnisse/typvergleiche_je_klasse.csv",
+          row.names = FALSE, fileEncoding = "UTF-8")
+write.csv(niveau, "_arbeit/ergebnisse/farbtemperatur.csv", row.names = FALSE, fileEncoding = "UTF-8")
+write.csv(relativ, "_arbeit/ergebnisse/referenzquotienten.csv", row.names = FALSE, fileEncoding = "UTF-8")
+eingaben <- c(datei, "daten/ANOVA_Leuchtentypen.xlsx", "analyse.qmd")
+bericht <- list(
+  markt = markt, markt_k = markt_k, typ4 = typ4, abstaende = abstaende,
+  n_tw = sum(daten$tw), n_daten = nrow(daten), n_familien = n_distinct(daten$id),
+  n_erfasst = nrow(roh), B = B, markenumfang = range(umfang$varianten),
+  md5 = tools::md5sum(eingaben), referenz = referenz, niveau = niveau,
+  einzeln = einzeln, unsicherheit = unsicherheit,
+  klassen = klassen, gesamt = gesamt, lage4 = lage4, bereich = bereich,
+  nach_ra = nach_ra, kurve = kurve, ra_lage = ra_lage, tw_lage = tw_lage,
+  box_temperatur = box_temperatur, box_typ = box_typ, box_relativ = box_relativ, folge_typ = folge_typ, folge_relativ = folge_relativ,
+  absolut = absolut, relativ = relativ, typen = typen,
+  cct = select(cct, kelvin, ra, quotient), mix = mix,
+  anpassung = anpassung, shapley = shapley, sens = sens,
+  rechenbeispiel = 4000 / c(ref4, lage4$q3[1], lage4$q1[1])
+)
+saveRDS(bericht, "_arbeit/bericht.rds")
+```
+
+
+[Marktdaten nach Farbtemperatur](ergebnisse/markt_farbtemperatur.csv) · [Marktdaten nach Typ und Ra-Klasse](ergebnisse/markt_leuchtentypen.csv) · [Referenzwerte und Anteile](ergebnisse/farbtemperatur.csv) · [Quotienten nach Typ und Klasse](ergebnisse/referenzquotienten.csv)
+
+```{r}
+#| label: versionen
+#| code-fold: true
+#| code-summary: "Programmversionen und Prüfsummen ermitteln"
+#| collapse: true
+pakete <- c("knitr", "rmarkdown", "readxl", "dplyr", "tidyr", "lme4",
+            "gt", "grid", "ragg", "svglite", "yaml", "xml2", "zip")
+cat(R.version.string, "\n")
+cat("Quarto", system2("quarto", "--version", stdout = TRUE), "\n")
+print(vapply(pakete, function(pkg) as.character(packageVersion(pkg)), character(1)))
+print(tools::md5sum(c(datei, "daten/ANOVA_Leuchtentypen.xlsx")))
+```
+
+[Zum Bericht](index.qmd) · [Projekt auf GitHub](https://github.com/mawa-things/Review-Leuchtenlichtausbeute_2026)
+
+{{< include _hinweise.qmd >}}
