@@ -33,7 +33,7 @@
   set par(justify: false, hanging-indent: 14pt)
   set block(above: 13pt, below: 13pt)
   show link: ziel => {
-    if type(ziel.dest) == str and ziel.dest.starts-with("https://doi.org/") {
+    if type(ziel.dest) == str and ziel.dest.starts-with("https://") {
       linebreak()
     }
     ziel

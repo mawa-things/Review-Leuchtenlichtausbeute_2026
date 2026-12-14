@@ -249,7 +249,9 @@ Solange die Bauform offen ist, bietet die Referenz eine erste Orientierung. Steh
 
 ### Herkunft der Referenzwerte {#buch}
 
-Dieter Lang, Peter Dehoff, Mathias Wambsganß und Johannes Zauner nutzen die Referenzwerte im Buch *Licht richtig planen. Human Centric Lighting verstehen und umsetzen* zur Abschätzung der elektrischen Leistung aus dem simulierten Lichtstrom. Das Buch erscheint voraussichtlich 2027 bei Hüthig.
+In [*Licht richtig planen. Human Centric Lighting verstehen und umsetzen*](https://shop.huethig.de/Licht-richtig-planen/978-3-8101-0690-2) schätzen Dieter Lang, Peter Dehoff, Mathias Wambsganß und Johannes Zauner mit den acht Referenzwerten die elektrische Leistung aus dem simulierten Lichtstrom. Hüthig kündigt die erste Auflage für den 8. Februar 2027 an.
+
+[Printausgabe](https://shop.huethig.de/Licht-richtig-planen/978-3-8101-0689-6) (ISBN 978-3-8101-0689-6) · [E-Book](https://shop.huethig.de/Licht-richtig-planen/978-3-8101-0690-2) (ISBN 978-3-8101-0690-2)
 
 ## Daten und Abbildungen {#dateien}
 

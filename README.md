@@ -35,7 +35,13 @@ Die Buchstaben beziehen sich auf Tukey-Vergleiche der Mittelwerte innerhalb ders
 | [docs/ergebnisse](docs/ergebnisse/) | Kennwerte und Typvergleiche als CSV |
 | [pruefung](pruefung/) | Abgleich mit dem Vorabzug, Quellenkonflikte und Prüfskripte |
 
-Als Anwendung prüfen wir, wie gut sich die elektrische Leistung mit je einem Wert pro Farbtemperatur schätzen lässt. Die acht Referenzwerte stammen aus den Planungsbeispielen in *Licht richtig planen. Human Centric Lighting verstehen und umsetzen* von Dieter Lang, Peter Dehoff, Mathias Wambsganß und Johannes Zauner. Das Buch erscheint voraussichtlich 2027 bei Hüthig.
+Als Anwendung prüfen wir, wie gut sich die elektrische Leistung mit je einem Wert pro Farbtemperatur schätzen lässt. Die acht Referenzwerte stammen aus den Planungsbeispielen in [*Licht richtig planen. Human Centric Lighting verstehen und umsetzen*](https://shop.huethig.de/Licht-richtig-planen/978-3-8101-0690-2) von Dieter Lang, Peter Dehoff, Mathias Wambsganß und Johannes Zauner. Hüthig kündigt die erste Auflage für den 8. Februar 2027 an.
+
+| Ausgabe bei Hüthig | ISBN |
+| --- | --- |
+| [Buch](https://shop.huethig.de/Licht-richtig-planen/978-3-8101-0689-6) | 978-3-8101-0689-6 |
+| [E-Book (PDF)](https://shop.huethig.de/Licht-richtig-planen/978-3-8101-0690-2) | 978-3-8101-0690-2 |
+| [Buch und E-Book](https://shop.huethig.de/Licht-richtig-planen/978-3-8101-0691-9) | 978-3-8101-0691-9 |
 
 ## Reproduktion
 

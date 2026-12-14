@@ -82,9 +82,9 @@ word_bericht <- function(datei, autoren) {
     xml2::xml_set_attr(bild, "descr", sub("^_arbeit/", "", xml2::xml_attr(bild, "descr")))
   }
 
-  # DOI jeweils auf einer eigenen Zeile, damit lange Kennungen lesbar bleiben.
+  # Webadressen im Literaturverzeichnis auf einer eigenen Zeile setzen.
   for (link in alle(doc, '//w:p[w:pPr/w:pStyle[@w:val="Bibliography"]]/w:hyperlink')) {
-    if (startsWith(xml2::xml_text(link), "https://doi.org/")) {
+    if (startsWith(xml2::xml_text(link), "https://")) {
       davor(link, element("<w:r><w:br/></w:r>"))
     }
   }
