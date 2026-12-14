@@ -72,7 +72,7 @@ if (length(fehlen)) install.packages(fehlen)
 
 ## Danksagung
 
-Wir danken Peter Dehoff und Dieter Lang für ihre Rückmeldungen zu einer frühen Fassung des Berichts. Dieter Lang danken wir außerdem für die Recherche der acht Referenzwerte im Jahr 2024.
+Wir danken Peter Dehoff und Dieter Lang für ihre Rückmeldungen zu einer frühen Fassung des Berichts. Dieter Lang danken wir außerdem für die Recherche der Referenzwerte im Jahr 2024.
 
 ## KI-Unterstützung
 
