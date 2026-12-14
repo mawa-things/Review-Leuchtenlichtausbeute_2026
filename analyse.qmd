@@ -689,7 +689,7 @@ Alle Tests sind explorativ. Tukey, Games-Howell und Holm berücksichtigen Mehrfa
 
 In der Lichtplanung lässt sich die elektrische Leistung mit einer einzigen Lichtausbeute je Farbtemperatur schätzen. Wir vergleichen die hierfür angesetzten Referenzwerte mit der Stichprobe.
 
-Die acht Referenzwerte stammen aus den Planungsbeispielen in [*Licht richtig planen*](index.qmd#buch) [@lang2027] und beruhen auf einer Recherche der Buchautoren von 2024. [Hüthig](https://shop.huethig.de/Licht-richtig-planen/978-3-8101-0690-2) kündigt die erste Auflage für den 8. Februar 2027 an. Wir ordnen jeder festen Einstellung den Referenzwert derselben Farbtemperatur zu. Zwischenwerte werden nicht interpoliert.
+Dieter Lang hat die acht Referenzwerte 2024 recherchiert. Wir übernehmen sie aus den Planungsbeispielen in [*Licht richtig planen*](index.qmd#buch) [@lang2027]. [Hüthig](https://shop.huethig.de/Licht-richtig-planen/978-3-8101-0690-2) kündigt die erste Auflage für den 8. Februar 2027 an. Wir ordnen jeder festen Einstellung den Referenzwert derselben Farbtemperatur zu. Zwischenwerte werden nicht interpoliert.
 
 ```{r}
 #| label: referenzen

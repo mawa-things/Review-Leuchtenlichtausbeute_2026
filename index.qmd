@@ -176,7 +176,7 @@ Die Recherche umfasst auch ältere Unterlagen und eingestellte Produkte. Im Supp
 
 In frühen Planungsphasen steht der benötigte Lichtstrom oft schon fest, die konkrete Leuchte aber noch nicht. Dann kann man die elektrische Leistung mit einer einzigen Lichtausbeute für jede Farbtemperatur schätzen. Wir prüfen diese Vereinfachung an den erfassten Produkten.
 
-Als **Referenzwerte** verwenden wir acht vorgegebene Lichtausbeuten aus den Planungsbeispielen des für 2027 angekündigten Fachbuchs [*Licht richtig planen*](#buch) [@lang2027]. Sie gehen auf eine Recherche der Buchautoren von 2024 zurück. Die Werte hängen allein von der Farbtemperatur ab. Wir vergleichen sie mit der Marktstichprobe von 2026.
+Als **Referenzwerte** verwenden wir acht vorgegebene Lichtausbeuten aus den Planungsbeispielen des für 2027 angekündigten Fachbuchs [*Licht richtig planen*](#buch) [@lang2027]. Dieter Lang hat diese Werte 2024 recherchiert. Die Werte hängen allein von der Farbtemperatur ab. Wir vergleichen sie mit der Marktstichprobe von 2026.
 
 Für die Schaltstufe bei 4.500 K fehlt ein Referenzwert. Für 2.200 K ist ein Wert vorgegeben, aber in der Stichprobe gibt es keine passende Leuchte. Damit bleiben **`r zahl(b$gesamt$n, 0)` Varianten** für den Vergleich. Davon erreichen oder übertreffen **`r b$gesamt$erreicht` (`r zahl(100 * b$gesamt$anteil)` %)** die jeweilige Referenz.
 

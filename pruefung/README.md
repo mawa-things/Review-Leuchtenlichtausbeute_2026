@@ -52,4 +52,4 @@ Die [Projektanleitung](../README.md) nennt die Programmversionen. Die Reihenfolg
 | `Leuchtenlichtausbeuten_Recherche.xlsx` | `d5f9029ad2e2895a4118263aece465da` |
 | `ANOVA_Leuchtentypen.xlsx` | `7ef913fbdc4374d277e17a27d7b1b025` |
 
-Die Bezeichnung „Referenzwert“ trennt die statistische Auswertung vom Anwendungsfall im Buch. Die acht im Vorabzug genannten Werte stimmen mit der Tabelle des Buchmanuskripts überein. Die dort angeführte Recherche von 2024 ist als Herkunft angegeben. Ihre Ausgangsdaten gehören nicht zum geprüften Bestand.
+Die Bezeichnung „Referenzwert“ trennt die statistische Auswertung vom Anwendungsfall im Buch. Die acht im Vorabzug genannten Werte stimmen mit der Tabelle des Buchmanuskripts überein. Dieter Lang hat die acht Referenzwerte 2024 recherchiert. Die Ausgangsdaten dieser Recherche gehören nicht zum geprüften Bestand.
