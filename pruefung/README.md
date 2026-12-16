@@ -1,5 +1,7 @@
 # Prüfprotokoll zur Marktrecherche 2026
 
+Dieses Protokoll gehört zur [archivierten Fassung der Marktrecherche (Version 1.0.0, DOI 10.5281/zenodo.25280127)](https://doi.org/10.5281/zenodo.25280127).
+
 **Prüfstand 13. Dezember 2026.** Ausgangspunkte waren der [Repository-Stand a5c1806](https://github.com/mawa-things/Review-Leuchtenlichtausbeute_2026/tree/a5c18062c95ccee94b5413d52bfcd4e635cc10fe), die zugehörigen Excel-Dateien, der [historische Vorabzug](https://github.com/mawa-things/Review-Leuchtenlichtausbeute_2026/blob/5ebe5d7013a5e29969f35ab1f28422c9a815c512/Bericht_Lichtausbeute_LED-Innenleuchten_2026_Vorabzug.pdf) und die kommentierte Berichtsfassung. Die Neuberechnung erfolgte in R. Beide Excel-Dateien sind unverändert. Die aktuelle Interpretation steht im [Bericht](../index.qmd), die Rechnungen im [Supplement](../analyse.qmd).
 
 ## Ergebnis in Kürze

@@ -12,11 +12,11 @@ Wir haben die Kennwerte und Grafiken mit R aus den erfassten Produktdaten berech
 
 ### Zitiervorschlag
 
-> Wambsganß, Mathias, und Johannes Zauner. 2026. *Lichtausbeute von LED-Innenleuchten – Marktrecherche 2026*. Datensatz mit Bericht und R-Supplement. Datenstand 6. Dezember 2026. [Repository auf GitHub](https://github.com/mawa-things/Review-Leuchtenlichtausbeute_2026) und [Onlinebericht auf GitHub Pages (geplant)](https://mawa-things.github.io/Review-Leuchtenlichtausbeute_2026/).
+> Wambsganß, Mathias, und Johannes Zauner. 2026. *Lichtausbeute von LED-Innenleuchten – Marktrecherche 2026*. Version 1.0.0. Datensatz mit Bericht und R-Supplement. Zenodo. <https://doi.org/10.5281/zenodo.25280127>.
 
-Bitte zitieren Sie die verwendete Fassung des Gesamtwerks. Geben Sie für eine archivierte Fassung die Versionsnummer und den DOI an. Bei einer Fassung aus GitHub verlinken Sie den verwendeten Commit. Bei einzelnen Tabellen oder Abbildungen nennen Sie zusätzlich die Nummer und den Dokumentteil.
+Bei einzelnen Tabellen oder Abbildungen nennen Sie zusätzlich den Dokumentteil und die Nummer. Wenn Sie einen anderen Stand aus dem Repository verwenden, verlinken Sie den zugehörigen Commit.
 
-[Zitierdaten herunterladen (CITATION.cff)](CITATION.cff){download="CITATION.cff"}
+[Onlinebericht auf GitHub Pages](https://mawa-things.github.io/Review-Leuchtenlichtausbeute_2026/) · [Repository auf GitHub](https://github.com/mawa-things/Review-Leuchtenlichtausbeute_2026) · [Zitierdaten (CITATION.cff)](CITATION.cff){download="CITATION.cff"}
 
 ### Lizenz und Weiterverwendung
 

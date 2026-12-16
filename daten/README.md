@@ -1,5 +1,7 @@
 # Daten und Variablen
 
+Die Arbeitsmappen sind zusammen mit Bericht und R-Supplement auf [Zenodo (Version 1.0.0, DOI 10.5281/zenodo.25280127)](https://doi.org/10.5281/zenodo.25280127) archiviert.
+
 Die beiden Excel-Dateien entsprechen dem Datenstand des [Vorabzugs](https://github.com/mawa-things/Review-Leuchtenlichtausbeute_2026/tree/a5c18062c95ccee94b5413d52bfcd4e635cc10fe). Die unveränderten Dateien halten fest, welche Werte, Ausschlüsse und statistischen Ausgaben damals vorlagen. Maßgeblich für die aktuelle Auswertung ist das [R-Supplement](../analyse.qmd). Das [Prüfprotokoll](../pruefung/README.md) beschreibt Abweichungen.
 
 ## Recherche

@@ -2,6 +2,8 @@
 
 **Marktrecherche 2026 · Datenstand 6. Dezember 2026**
 
+[Version 1.0.0](https://github.com/mawa-things/Review-Leuchtenlichtausbeute_2026/releases/tag/v1.0.0) · [DOI 10.5281/zenodo.25280127](https://doi.org/10.5281/zenodo.25280127)
+
 Mathias Wambsganß ([ORCID 0009-0001-5887-7169](https://orcid.org/0009-0001-5887-7169)) und Johannes Zauner ([ORCID 0000-0003-2171-4566](https://orcid.org/0000-0003-2171-4566))
 
 Wie viel Licht liefern LED-Innenleuchten pro Watt? Die Marktrecherche umfasst **1.829 Varianten von 40 Herstellern und Marken**. Wir vergleichen Leuchtentypen, Farbtemperaturen und Farbwiedergabeklassen und untersuchen, wie stark die Verteilung der Produktfamilien und Marken die Ergebnisse beeinflusst.
@@ -9,6 +11,8 @@ Wie viel Licht liefern LED-Innenleuchten pro Watt? Die Marktrecherche umfasst **
 Bei den 1.686 Varianten mit fester Farbtemperatur beträgt der Median **128,8 lm/W**. Die mittlere Hälfte liegt zwischen 111,9 und 147,1 lm/W. Auch bei gleicher Farbtemperatur und Ra-Klasse unterscheiden sich die Leuchtentypen. Bei 4.000 K und Ra-Klasse 80 erreichen Lichtbänder im Median 177,2 lm/W und Downlights 125,0 lm/W. Wir betrachten die 143 Tunable-White-Varianten gesondert. Die Stichprobe ist gezielt ausgewählt und nicht nach Verkaufszahlen gewichtet.
 
 ## Bericht und Analyse
+
+**[Onlinebericht](https://mawa-things.github.io/Review-Leuchtenlichtausbeute_2026/)** · [R-Supplement](https://mawa-things.github.io/Review-Leuchtenlichtausbeute_2026/analyse.html) · [Archivierte Fassung auf Zenodo](https://doi.org/10.5281/zenodo.25280127)
 
 **[Bericht als PDF](docs/Lichtausbeute_LED-Innenleuchten_2026.pdf)** · [Word-Datei](docs/Lichtausbeute_LED-Innenleuchten_2026.docx) · [Gesamtes Projekt als ZIP](https://github.com/mawa-things/Review-Leuchtenlichtausbeute_2026/archive/refs/heads/main.zip)
 
@@ -84,9 +88,11 @@ Wir haben die Kennwerte und Grafiken mit R aus den erfassten Produktdaten berech
 
 ### Zitiervorschlag
 
-> Wambsganß, Mathias, und Johannes Zauner. 2026. *Lichtausbeute von LED-Innenleuchten – Marktrecherche 2026*. Datensatz mit Bericht und R-Supplement. Datenstand 6. Dezember 2026. [Repository auf GitHub](https://github.com/mawa-things/Review-Leuchtenlichtausbeute_2026) und [Onlinebericht auf GitHub Pages (geplant)](https://mawa-things.github.io/Review-Leuchtenlichtausbeute_2026/).
+> Wambsganß, Mathias, und Johannes Zauner. 2026. *Lichtausbeute von LED-Innenleuchten – Marktrecherche 2026*. Version 1.0.0. Datensatz mit Bericht und R-Supplement. Zenodo. <https://doi.org/10.5281/zenodo.25280127>.
 
-Bitte zitieren Sie die verwendete Fassung des Gesamtwerks. Geben Sie für eine archivierte Fassung die Versionsnummer und den DOI an. Bei einer Fassung aus GitHub verlinken Sie den verwendeten Commit. Bei einzelnen Tabellen oder Abbildungen nennen Sie zusätzlich die Nummer und den Dokumentteil.
+Bei einzelnen Tabellen oder Abbildungen nennen Sie zusätzlich den Dokumentteil und die Nummer. Wenn Sie einen anderen Stand aus dem Repository verwenden, verlinken Sie den zugehörigen Commit.
+
+Der DOI im Zitiervorschlag bezeichnet die am 16. Dezember 2026 archivierte Version 1.0.0. Für einen Verweis auf das Werk über alle Versionen hinweg verwenden Sie <https://doi.org/10.5281/zenodo.25280126>.
 
 [Zitierdaten (CITATION.cff)](CITATION.cff) · Beide HTML-Seiten stellen den BibTeX-Eintrag zum Kopieren bereit.
 

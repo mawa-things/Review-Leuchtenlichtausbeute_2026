@@ -4,8 +4,15 @@ projekt <- yaml::read_yaml("_quarto.yml")
 cff <- yaml::read_yaml("CITATION.cff")
 stopifnot(length(projekt$author) == length(cff$authors),
           identical(projekt$citation$title, cff$title),
-          identical(projekt$citation$url, cff[["repository-code"]]),
-          identical(projekt$website$navbar$right[[1]]$href, projekt$citation$url))
+          identical(projekt$doi, cff$doi),
+          identical(projekt$citation$version, cff$version),
+          identical(projekt$citation$issued, cff[["date-released"]]),
+          identical(projekt$citation$url, cff$url),
+          identical(projekt$website$navbar$right[[1]]$href, cff[["repository-code"]]))
+for (datei in c("README.md", "_hinweise.qmd")) {
+  text <- readLines(datei, encoding = "UTF-8")
+  stopifnot(any(grepl(paste0("https://doi.org/", cff$doi), text, fixed = TRUE)))
+}
 for (i in seq_along(cff$authors)) {
   a <- projekt$author[[i]]
   b <- cff$authors[[i]]
@@ -44,5 +51,5 @@ if (!file.exists(file.path(ziel, ".nojekyll"))) {
 docx <- file.path(ziel, "Lichtausbeute_LED-Innenleuchten_2026.docx")
 if (file.exists(docx)) {
   source("R/word.R")
-  word_bericht(docx, projekt$author)
+  word_bericht(docx, projekt$author, projekt$doi)
 }

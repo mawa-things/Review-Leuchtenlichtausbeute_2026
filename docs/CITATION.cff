@@ -1,8 +1,7 @@
 cff-version: 1.2.0
 message: >-
   Bitte zitieren Sie Datensatz, Bericht, Abbildungen und R-Supplement als gemeinsames Werk
-  von Mathias Wambsganß und Johannes Zauner. Geben Sie die verwendete Version mit DOI oder
-  einen dauerhaften Link zum verwendeten Commit an.
+  von Mathias Wambsganß und Johannes Zauner mit dem DOI der verwendeten Version.
 type: dataset
 title: "Lichtausbeute von LED-Innenleuchten – Marktrecherche 2026"
 authors:
@@ -22,6 +21,14 @@ abstract: >-
   Die 1686 Varianten mit fester Farbtemperatur erreichen im Median 128,8 lm/W.
   Die 143 Tunable-White-Varianten werden gesondert untersucht. Als Anwendung
   vergleichen die Autoren die Produktangaben mit Referenzwerten für die Lichtplanung.
+version: "v1.0.0"
+date-released: "2026-12-16"
+doi: "10.5281/zenodo.25280127"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25280126"
+    description: "Zenodo-DOI für alle Versionen des Werks"
+url: "https://mawa-things.github.io/Review-Leuchtenlichtausbeute_2026/"
 repository-code: "https://github.com/mawa-things/Review-Leuchtenlichtausbeute_2026"
 license: CC-BY-4.0
 keywords:

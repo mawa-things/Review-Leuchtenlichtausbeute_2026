@@ -1,6 +1,6 @@
 # Nach dem Quarto-Export werden nur die Word-Formatierung und die Links
 # ergänzt. Tabellen, Grafiken und Literatur bleiben Ergebnisse aus index.qmd.
-word_bericht <- function(datei, autoren) {
+word_bericht <- function(datei, autoren, doi) {
   stopifnot(file.exists(datei))
   ordner <- tempfile("word-")
   dir.create(ordner)
@@ -51,6 +51,16 @@ word_bericht <- function(datei, autoren) {
   }
   links <- xml2::xml_children(rel)
   ziele <- xml2::xml_attr(links, "Target")
+  # Den DOI aus dem Zitiervorschlag auch im Untertitel anklickbar machen.
+  untertitel <- alle(doc, '//w:body/w:p[w:pPr/w:pStyle[@w:val="Subtitle"]]')
+  doi_link <- links[ziele == paste0("https://doi.org/", doi)]
+  stopifnot(length(untertitel) == 1, length(doi_link) == 1)
+  rid <- xml2::xml_attr(doi_link, "Id")
+  xml2::xml_add_child(untertitel[[1]], element('<w:r><w:t xml:space="preserve">    </w:t></w:r>'))
+  link <- element(sprintf(paste0('<w:hyperlink r:id="%s"><w:r><w:rPr><w:rStyle w:val="Hyperlink"/>',
+                                '<w:sz w:val="18"/></w:rPr><w:t/></w:r></w:hyperlink>'), rid))
+  xml2::xml_set_text(eins(link, ".//w:t"), paste("DOI", doi))
+  xml2::xml_add_child(untertitel[[1]], link)
   lokal <- grepl("^analyse[.]qmd($|#)", ziele)
   xml2::xml_set_attr(links[lokal], "Target", sub("^analyse[.]qmd", "analyse.html", ziele[lokal]))
   titel <- alle(doc, '//w:body/w:p[w:r/w:t="Literatur und Software"]')

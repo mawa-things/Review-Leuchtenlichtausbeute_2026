@@ -37,12 +37,15 @@ author:
   - name: Johannes Zauner
     orcid: "0000-0003-2171-4566"
     affiliation: "Technical University of Munich, TUM School of Medicine and Health, Department Health and Sport Sciences, Munich, Germany"
+doi: "10.5281/zenodo.25280127"
 citation:
   id: WambsganssZauner2026
   type: dataset
   title: "Lichtausbeute von LED-Innenleuchten – Marktrecherche 2026"
-  issued: "2026"
-  url: "https://github.com/mawa-things/Review-Leuchtenlichtausbeute_2026"
+  issued: "2026-12-16"
+  version: "v1.0.0"
+  publisher: "Zenodo"
+  url: "https://mawa-things.github.io/Review-Leuchtenlichtausbeute_2026/"
   note: "Datensatz mit Bericht und R-Supplement. Datenstand 6. Dezember 2026."
 bibliography: literatur.bib
 link-citations: true
@@ -54,6 +57,7 @@ engine: knitr
 format:
   html:
     theme: default
+    google-scholar: true
     toc: true
     toc-depth: 2
     toc-title: "Auf dieser Seite"

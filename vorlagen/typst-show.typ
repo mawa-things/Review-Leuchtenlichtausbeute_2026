@@ -40,15 +40,17 @@
   }
   it
 }
-#show quote.where(block: true): it => block(
-  inset: (left: 10pt), stroke: (left: 1.5pt + hell), it.body,
-)
+#show quote.where(block: true): it => {
+  set par(justify: false)
+  show link: ziel => box(ziel)
+  block(inset: (left: 10pt), stroke: (left: 1.5pt + hell), it.body)
+}
 #block(width: 100%, below: 12pt)[
   #set text(font: "Arial", fill: blau)
   #set par(justify: false, leading: .54em, spacing: 8.5pt)
   #text(size: 22pt, weight: "bold")[$title$]
 
-  #text(size: 12pt, fill: grau)[$subtitle$]
+  #text(size: 12pt, fill: grau)[$subtitle$] #h(1fr) #text(size: 9pt)[#link("https://doi.org/$doi$")[DOI $doi$]]
   #v(11pt)
   #grid(columns: (1fr, 1fr), gutter: 16pt,
 $for(by-author)$
